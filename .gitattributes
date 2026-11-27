@@ -1,0 +1,4 @@
+*.parquet binary
+src/h1b_explorer/assets/vendor/* linguist-vendored=true
+src/h1b_explorer/assets/vendor/*.js -diff
+src/h1b_explorer/assets/geo/*.json linguist-generated=true -diff
