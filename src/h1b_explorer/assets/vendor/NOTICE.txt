@@ -1,0 +1,13 @@
+deck.gl 9.1.14 (MIT)
+Source: https://www.npmjs.com/package/deck.gl/v/9.1.14
+Vendored from: https://cdn.jsdelivr.net/npm/deck.gl@9.1.14/dist.min.js
+Project: https://github.com/visgl/deck.gl
+Copyright (c) vis.gl contributors.
+The full license is included in deck.gl-LICENSE.txt.
+
+State geometry:
+us-atlas 3 / states-10m.json, converted with topojson-client 3.1.0.
+Source: https://github.com/topojson/us-atlas
+Download: https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json
+Underlying geography: U.S. Census Bureau (public domain).
+us-atlas and topojson-client are ISC licensed. See us-atlas-LICENSE.txt.

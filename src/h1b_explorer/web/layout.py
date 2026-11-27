@@ -1,0 +1,121 @@
+from dash import dcc, html
+
+from h1b_explorer.data.repository import Repository
+
+GRAPH_CONFIG = {"displayModeBar": False, "responsive": True}
+
+
+def field(label, control, class_name=""):
+    return html.Div([html.Label(label, htmlFor=control.id), control],
+                    className=f"filter-field {class_name}")
+
+
+def chart_panel(title: str, subtitle: str, graph_id: str, caption: str):
+    heights = {"employer-chart": 310, "wage-chart": 280, "level-chart": 185}
+    controls = [dcc.RadioItems(id="wage-range", value="focus", inline=True,
+                options=[{"label": "Focused wage range", "value": "focus"},
+                         {"label": "Full range with extremes", "value": "full"}],
+                className="wage-range-control")] if graph_id == "wage-chart" else []
+    return html.Section([
+        html.Div([html.H3(title), html.Span(subtitle, className="panel-subtitle")],
+                 className="panel-heading"),
+        *controls,
+        dcc.Graph(id=graph_id, config=GRAPH_CONFIG, responsive=True,
+                  style={"height": f"{heights[graph_id]}px"}),
+        html.P(caption, className="chart-caption"),
+    ], className="panel chart-panel")
+
+
+def build_layout(repository: Repository, default_dataset: str):
+    if not repository.snapshots:
+        return html.Main([
+            html.H1("H-1B Software Filings and Wages in 3D"),
+            html.P("No processed dataset was found. Prepare a snapshot before starting the explorer."),
+            html.Pre("h1b-explorer download\nh1b-explorer prepare"),
+        ], className="empty-start")
+    datasets = [{"label": s.manifest["label"], "value": key}
+                for key, s in repository.snapshots.items()]
+    dataset = default_dataset if default_dataset in repository.snapshots else datasets[0]["value"]
+    return html.Main([
+        dcc.Store(id="selection", data=[]), dcc.Store(id="map-click"),
+        dcc.Store(id="map-data"), html.Div(id="map-sink", hidden=True),
+        html.Header([
+            html.Div([
+                html.P("PUBLIC LCA DATA EXPLORER", className="eyebrow"),
+                html.H1(["H-1B Software Filings", html.Br(), html.Span("and Wages in 3D")]),
+                html.P("Compare the cities and employers behind certified software developer filings.",
+                       className="intro"),
+            ]),
+            html.Div([html.Span("U.S. Department of Labor", className="source-name"),
+                      html.P(id="period-label"),
+                      html.A("Data & methodology", href="#methodology")], className="header-source"),
+        ], className="page-header"),
+        html.Section([
+            field("Disclosure snapshot", dcc.Dropdown(id="dataset", options=datasets,
+                  value=dataset, clearable=False)),
+            field("Employer", dcc.Dropdown(id="employer", placeholder="All employers",
+                  searchable=True, options=[], value=None)),
+            field("Compare cities · choose up to two", dcc.Dropdown(id="selected-cities",
+                  options=[], value=[], multi=True, placeholder="Search a city or click the map"), "city-field"),
+            html.Div([html.Label("Annual pay lower bound (USD)"), html.Div([
+                html.Label("Minimum annual pay", htmlFor="wage-min", className="sr-only"),
+                dcc.Input(id="wage-min", type="number", min=0, placeholder="Min", debounce=True),
+                html.Span("to"),
+                html.Label("Maximum annual pay", htmlFor="wage-max", className="sr-only"),
+                dcc.Input(id="wage-max", type="number", min=0, placeholder="Max", debounce=True),
+            ], className="wage-inputs")], className="filter-field"),
+            html.Button("Reset", id="reset", n_clicks=0, className="reset-button"),
+        ], className="filter-bar", **{"aria-label": "Explorer filters"}),
+        html.Div(id="selection-message", className="selection-message", role="status"),
+        html.Div(id="query-error", className="query-error", role="alert"),
+        dcc.Loading(type="circle", delay_show=350, children=[
+            html.Section(id="metrics", className="metrics", **{"aria-label": "Current filter totals"}),
+            html.Div([
+                html.Section([
+                    html.Div([html.Div([html.H2("Where are employers filing?"),
+                                        html.P("Height shows cases. Color shows median reported annual pay.")]),
+                              html.Span("National context", className="panel-subtitle")],
+                             className="panel-heading map-heading"),
+                    html.Div([
+                        field("View", dcc.Dropdown(id="camera", value="us", clearable=False,
+                              options=[{"label": label, "value": key} for key, label in [
+                                  ("us", "Continental U.S. · 3D"), ("flat", "Continental U.S. · top down"),
+                                  ("west", "West Coast"), ("east", "Northeast"),
+                                  ("alaska", "Alaska"), ("hawaii", "Hawaii"), ("territories", "Puerto Rico")]])),
+                        html.Div([html.Label("Column height"), dcc.Slider(id="height-scale", min=.3,
+                                 max=2, step=.1, value=1, marks={.3: "Low", 1: "Default", 2: "High"},
+                                 tooltip={"placement": "bottom"})], className="height-field"),
+                        html.Div([html.Label("Opacity"), dcc.Slider(id="map-opacity", min=.3,
+                                 max=1, step=.1, value=.85, marks={.3: "30%", 1: "100%"})],
+                                 className="opacity-field"),
+                    ], className="map-controls"),
+                    html.Div(id="city-map", className="city-map", role="img",
+                             **{"aria-label": "Interactive 3D US city map. Use the city selector above as a keyboard alternative."}),
+                    html.Div([html.Div([html.Span("Median reported annual pay"),
+                                       html.Div(className="salary-gradient"),
+                                       html.Div(id="color-labels", className="color-labels")]),
+                              html.P("Fixed color scale: 5th–95th percentiles of baseline city medians. Endpoints saturate; hover shows exact pay.")],
+                             className="map-legend"),
+                    html.Div(id="coverage-note", className="coverage-note"),
+                    html.Div(id="city-detail", className="city-detail"),
+                ], className="panel map-panel"),
+                html.Div([
+                    html.Div(id="comparison-label", className="comparison-label", role="status"),
+                    chart_panel("Employers by filing volume", "Top 10 · unique cases", "employer-chart",
+                                "Two cities share the same employer list and case-count axis. Click a bar to filter an employer."),
+                    chart_panel("Reported annual pay", "Distribution · USD/year", "wage-chart",
+                                "Boxes use all cases. Focus uses a shared whisker-based axis; full range includes extremes. Up to 200 outlier dots per group. Extreme reported values can reflect filing errors."),
+                    chart_panel("LCA wage-level composition", "Share within each group", "level-chart",
+                                "N/A includes unavailable or unrecognized levels and stays in the denominator. These are LCA wage levels."),
+                ], className="comparison-panels"),
+            ], className="workspace"),
+        ]),
+        html.Section([
+            html.Div([html.H2("Read the filings in context"),
+                      html.P("LCA cases describe historical employer filings. They are not visa approvals, individual workers, or current vacancies. Reported pay is the annual wage lower bound at the first worksite, excluding any unreported bonus or equity.")]),
+            html.Details([html.Summary("Sources, cohort definition & data quality"),
+                          html.Div(id="methodology-content")], id="methodology"),
+        ], className="methodology-section"),
+        html.Footer([html.Span("H-1B Software Filings and Wages in 3D"),
+                     html.Span("Information Visualization · NYU Tandon")]),
+    ], className="app-shell")

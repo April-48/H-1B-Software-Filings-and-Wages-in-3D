@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "dataset_id": "fy2026-q3",
+  "label": "FY2026 Q3 cumulative",
+  "period_start": "2025-10-01",
+  "period_end": "2026-06-30",
+  "created_at": "2026-11-27T21:40:11.963576+00:00",
+  "source_url": "https://www.dol.gov/media/LCA_Disclosure_Data_FY2026_Q3.xlsx",
+  "sources": [
+    {
+      "filename": "LCA_Disclosure_Data_FY2026_Q1.xlsx",
+      "url": "https://www.dol.gov/media/LCA_Disclosure_Data_FY2026_Q1.xlsx",
+      "sha256": "f0ddd57b2ccd668dba774b73060c26ea5a2dffbd21d6073b42df1bc291660727",
+      "rows": 82477,
+      "decision_min": "2025-10-01 00:00:00",
+      "decision_max": "2025-12-31 00:00:00"
+    },
+    {
+      "filename": "LCA_Disclosure_Data_FY2026_Q2.xlsx",
+      "url": "https://www.dol.gov/media/LCA_Disclosure_Data_FY2026_Q2.xlsx",
+      "sha256": "f83934abf4c9d7d58380def574dbbc153769dbfd5340c60870dcca8583843eb5",
+      "rows": 121912,
+      "decision_min": "2026-01-01 00:00:00",
+      "decision_max": "2026-03-31 00:00:00"
+    },
+    {
+      "filename": "LCA_Disclosure_Data_FY2026_Q3.xlsx",
+      "url": "https://www.dol.gov/media/LCA_Disclosure_Data_FY2026_Q3.xlsx",
+      "sha256": "9bb7750ad32762b132f939e935052ba162c0979a578e97e42d1366c5e1308da3",
+      "rows": 230263,
+      "decision_min": "2026-04-01 00:00:00",
+      "decision_max": "2026-06-30 00:00:00"
+    }
+  ],
+  "geography_url": "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2025_Gazetteer/2025_Gaz_place_national.zip",
+  "geography_sha256": "49644173a453469d9bd77fb7a493b027f87567e209edaf2078aac7543ac2ee29",
+  "aliases_sha256": "3d1cfb94b97fe36d81f39dcb7fabf138e02aa554c5236ef4aa700a6dc0aa0d2f",
+  "parquet_sha256": "2eadb1fa58052543b120492295228b429c30a3cf3cfbfa0de68b5648c29c128d",
+  "grain": "One unique LCA case, attributed to its first worksite",
+  "wage_definition": "Reported annual wage lower bound, USD; not total compensation",
+  "cohort": "Certified, full-time H-1B, SOC 15-1252, yearly finite positive pay",
+  "quality": {
+    "raw_rows": 434652,
+    "steps": [
+      {
+        "step": "Nonempty case ID",
+        "before": 434652,
+        "removed": 0,
+        "remaining": 434652
+      },
+      {
+        "step": "Unique case (latest decision wins)",
+        "before": 434652,
+        "removed": 0,
+        "remaining": 434652
+      },
+      {
+        "step": "Decision within reporting period",
+        "before": 434652,
+        "removed": 0,
+        "remaining": 434652
+      },
+      {
+        "step": "H-1B only",
+        "before": 434652,
+        "removed": 10434,
+        "remaining": 424218
+      },
+      {
+        "step": "Certified only",
+        "before": 424218,
+        "removed": 34777,
+        "remaining": 389441
+      },
+      {
+        "step": "Full-time only",
+        "before": 389441,
+        "removed": 7580,
+        "remaining": 381861
+      },
+      {
+        "step": "Software developers (SOC 15-1252)",
+        "before": 381861,
+        "removed": 264722,
+        "remaining": 117139
+      },
+      {
+        "step": "Yearly pay only",
+        "before": 117139,
+        "removed": 5631,
+        "remaining": 111508
+      },
+      {
+        "step": "Finite positive wage lower bound",
+        "before": 111508,
+        "removed": 0,
+        "remaining": 111508
+      },
+      {
+        "step": "Nonempty employer",
+        "before": 111508,
+        "removed": 0,
+        "remaining": 111508
+      }
+    ],
+    "unrecognized_wage_levels": 0,
+    "eligible_cases": 111508,
+    "decision_min": "2025-10-01 00:00:00",
+    "decision_max": "2026-06-30 00:00:00",
+    "located_cases": 103555,
+    "unlocated_cases": 7953,
+    "cities": 3231,
+    "employers": 13727
+  }
+}

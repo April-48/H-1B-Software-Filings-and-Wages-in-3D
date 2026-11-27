@@ -1,0 +1,9 @@
+{
+  "version": "0.2.0",
+  "configurations": [{
+    "name": "H-1B Explorer", "type": "debugpy", "request": "launch",
+    "module": "h1b_explorer", "args": ["serve", "--debug"],
+    "cwd": "${workspaceFolder}", "console": "integratedTerminal",
+    "justMyCode": true
+  }]
+}

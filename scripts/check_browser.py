@@ -1,0 +1,102 @@
+"""Optional real-browser smoke check. Needs Chrome, playwright and a running app.
+
+Run: pip install playwright; python scripts/check_browser.py
+Screenshots go to the ignored artifacts/ directory. No synthetic data is served.
+"""
+
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def run():
+    (ROOT / "artifacts").mkdir(exist_ok=True)
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel="chrome", headless=True,
+                                    args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+        page = browser.new_page(viewport={"width": 1500, "height": 1100}, device_scale_factor=1)
+        errors, console_errors, remote_requests = [], [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
+        page.on("request", lambda request: remote_requests.append(request.url)
+                if not request.url.startswith(("http://127.0.0.1:8051", "data:", "blob:")) else None)
+        page.goto("http://127.0.0.1:8051", wait_until="networkidle")
+        expect(page.locator("#metrics")).to_contain_text("111,508")
+        page.wait_for_selector("#city-map canvas")
+        page.wait_for_selector("#employer-chart .barlayer .point")
+        assert page.locator(".map-error").count() == 0
+        page.screenshot(path=str(ROOT / "artifacts/overview.png"), full_page=True)
+
+        def select_city(name):
+            if page.locator("#selected-cities").get_attribute("aria-expanded") != "true":
+                page.locator("#selected-cities").click()
+            page.get_by_placeholder("Search", exact=True).fill(name)
+            page.get_by_role("option", name=name, exact=False).first.click()
+            page.keyboard.press("Escape")
+
+        select_city("New York, NY")
+        select_city("Seattle, WA")
+        expect(page.locator("#comparison-label")).to_contain_text("11,465 cases")
+        expect(page.locator("#city-detail")).to_contain_text("5,087 cases")
+        expect(page.locator("#city-detail")).to_contain_text("6,378 cases")
+        expect(page.locator("#metrics")).to_contain_text("111,508")
+        page.screenshot(path=str(ROOT / "artifacts/compare-new-york-seattle.png"), full_page=True)
+        select_city("Austin, TX")
+        expect(page.locator("#selection-message")).to_contain_text("Choose up to two")
+        expect(page.locator("#comparison-label")).to_contain_text("11,465 cases")
+
+        page.locator("#wage-range").get_by_text("Full range with extremes", exact=True).click()
+        page.wait_for_function("document.querySelector('#wage-chart .js-plotly-plot')._fullLayout.yaxis.range[1] > 600000")
+        page.locator("#reset").click()
+        expect(page.locator("#comparison-label")).to_contain_text("United States")
+
+        # Click the actual rendered top of Seattle's column using the public viewport API.
+        page.locator("#city-map").scroll_into_view_if_needed()
+        point = page.locator("#city-map").evaluate("""element => {
+            const r=element.getBoundingClientRect();
+            const v=new deck.WebMercatorViewport({width:r.width,height:r.height,
+                longitude:-97,latitude:38,zoom:3.15+Math.log2(r.width/900),pitch:40,bearing:-5});
+            const p=v.project([-122.351538,47.619335,700000]);
+            return {x:r.x+p[0],y:r.y+p[1]};
+        }""")
+        page.mouse.move(point["x"], point["y"])
+        expect(page.locator(".deck-tooltip")).to_contain_text("Seattle, WA")
+        page.mouse.click(point["x"], point["y"])
+        expect(page.locator("#comparison-label")).to_contain_text("Seattle, WA")
+        page.locator("#reset").click()
+        expect(page.locator("#comparison-label")).to_contain_text("United States")
+
+        # A real bar click must filter the employer, not only highlight a mark.
+        bar = page.locator("#employer-chart .barlayer .point path").first
+        bar.scroll_into_view_if_needed()
+        bounds = bar.bounding_box()
+        page.mouse.click(bounds["x"] + bounds["width"] / 2, bounds["y"] + bounds["height"] / 2)
+        expect(page.locator("#employer")).not_to_contain_text("All employers")
+        expect(page.locator("#metrics")).not_to_contain_text("111,508")
+        page.locator("#reset").click()
+        expect(page.locator("#metrics")).to_contain_text("111,508")
+        page.locator("#wage-max").fill("1")
+        page.locator("#wage-max").press("Tab")
+        expect(page.locator("#employer-chart")).to_contain_text("No employers match")
+        expect(page.locator("#wage-chart")).to_contain_text("No wage records")
+        page.locator("#wage-min").fill("2")
+        page.locator("#wage-min").press("Tab")
+        expect(page.locator("#query-error")).to_contain_text("Minimum wage cannot exceed maximum wage")
+        page.locator("#reset").click()
+        expect(page.locator("#metrics")).to_contain_text("111,508")
+        expect(page.locator("#query-error")).to_be_empty()
+
+        page.set_viewport_size({"width": 390, "height": 900})
+        page.wait_for_function("document.documentElement.scrollWidth <= innerWidth + 1")
+        page.screenshot(path=str(ROOT / "artifacts/mobile.png"), full_page=True)
+        assert not errors, errors
+        assert not console_errors, console_errors
+        assert not remote_requests, remote_requests
+        print("Passed: real map picking, double-city selection, selection limit, pay range, employer bar filter, reset, empty/error states, mobile width and local-only assets.")
+        browser.close()
+
+
+if __name__ == "__main__":
+    run()

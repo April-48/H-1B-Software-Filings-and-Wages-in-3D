@@ -1,0 +1,112 @@
+# H-1B Software Filings and Wages in 3D
+
+A Python/Dash explorer for comparing historical H-1B software developer LCA filings and reported annual wages across US cities and employers.
+
+The first version includes a real FY2026 Q3 cumulative processed snapshot. Raw Excel files are deliberately excluded from Git. After installation, the app runs locally without source downloads, map tokens, a database server, or third-party CDN requests.
+
+This snapshot contains **111,508 eligible cases**, **13,727 standardized employer names**, and **3,231 city/state labels**. **103,555 cases (92.9%)** are mapped to **2,279 unambiguous Census places**; **7,953 unmatched cases** remain in totals and comparisons. These counts are recorded in `data/processed/fy2026-q3/manifest.json`.
+
+## Run in VS Code
+
+Open this repository folder, select its `.venv` Python interpreter, and use **Run and Debug → H-1B Explorer**. The included launch configuration starts the app on [localhost:8051](http://127.0.0.1:8051).
+
+For a new environment, use Python 3.11 or 3.12 (tested on 3.12):
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.lock
+h1b-explorer serve
+```
+
+The CLI is also available as `python -m h1b_explorer`. The server binds to `127.0.0.1` by default. Use `--port` to choose another port. WebGL2 is required for the 3D map; the city selector and comparison charts remain available if WebGL is unavailable.
+
+## Explore
+
+- Browse the map: column height encodes unique cases; color encodes city median reported annual pay. Hover for exact values, employers and small-sample flags.
+- Click one or two cities, or use the searchable city selector. Click a selected city again to remove it.
+- Compare the top 10 employers, wage boxplots and wage-level composition. Both cities share the same employer list and comparison axes.
+- Search an employer or click a ranking bar to filter the whole dashboard.
+- Enter optional minimum/maximum annual pay. The comparison label identifies pay-filtered distributions.
+- Use camera presets, column-height and opacity controls. Reset returns to the national overview.
+
+Topline metrics and the map reflect employer/pay filters. City selection changes the comparison charts and selected-city summaries, preserving national map context. The map's salary and height scales stay fixed within each dataset, including after employer/pay filters. Changing column-height is a disclosed display adjustment.
+
+## Source and measurement
+
+The cohort is **Certified**, **full-time**, **H-1B**, **SOC 15-1252**, with **yearly**, finite positive pay. `Certified-Withdrawn`, other visa classes and hourly/nonannual rates are excluded. One observation is one distinct `CASE_NUMBER`, attributed to the **first worksite**. Wages use `WAGE_RATE_OF_PAY_FROM`, not the range midpoint, prevailing wage, or total compensation.
+
+Important source finding: the current FY2026 Q3 download contains **April–June decisions only**. To cover the abstract's cumulative **October 1, 2025–June 30, 2026** period, the pipeline combines the Q1, Q2 and Q3 files and deduplicates case numbers. Each file's actual dates, row counts and SHA-256 hashes are recorded in the manifest. The pipeline refuses to publish a cumulative snapshot missing an entire expected fiscal quarter.
+
+- [DOL disclosure directory](https://www.dol.gov/agencies/eta/foreign-labor/performance)
+- [FY2026 Q3 record layout](https://www.dol.gov/sites/dolgov/files/ETA/oflc/pdfs/FY26Q3/LCA_Record_Layout_FY2026_Q3.pdf)
+- [Census Gazetteer files](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html)
+
+LCA counts are not visa approvals, individual workers or currently available jobs. This cohort includes filings for new employment and other employment situations; it is not a new-graduate-only population. LCA wage levels are not used to estimate lottery probabilities. City comparisons reflect the mix of employers and roles in the filings and are not cost-of-living-adjusted wage premiums.
+
+N/A wage levels remain in percentage denominators. City/state names use exact Census matches after the explicit aliases in `config/city_aliases.csv`; unmatched or ambiguous places remain in totals and comparison charts but are omitted from the map. The unmatched-place list is shipped with each snapshot. Small samples (`n < 10`) are flagged rather than removed. Employer normalization changes capitalization/whitespace only; related legal entities are not automatically combined.
+
+Map colors saturate at the baseline city-median 5th and 95th percentiles. Exact salaries are always available on hover. Boxplot statistics use every matching case; outlier dots are bounded to the 100 lowest and 100 highest outliers per group. The focused axis uses the shared whisker range; switch to Full range to inspect extreme values. Extrema are retained, and no valid high wages are removed from the cohort. Extreme disclosed wages can reflect source errors.
+
+## Project structure
+
+```text
+src/h1b_explorer/
+  config.py               Dataset periods and runtime settings
+  domain.py               Immutable filter contract and selection rules
+  cli.py                  Download / prepare / inspect / serve commands
+  data/
+    download.py           Explicit source downloads
+    geography.py          Exact city/state matching and audited aliases
+    prepare.py            Cohort, deduplication, lineage, immutable publication
+    repository.py         Parameterized DuckDB queries over Parquet
+  services.py             Application boundary used by the UI
+  visualization/
+    figures.py            Pure Plotly figure builders
+    map.py                City-only map payload and stable encoding
+  web/
+    app.py                App factory and health endpoint
+    layout.py             Page composition
+    callbacks.py          UI adapters and orchestration
+  assets/
+    explorer-map.js       deck.gl adapter and map-to-Dash events
+    style.css             Responsive page styles
+    geo/                  Locally served state boundaries
+    vendor/               Pinned, locally served map engine and notices
+config/city_aliases.csv   Reviewed place-name transformations
+data/processed/           Versioned Parquet snapshots, manifests and QA lists
+tests/                    Cohort, geography, queries, state and app tests
+docs/architecture.md      Boundaries, performance and extension guidance
+```
+
+## Rebuild or add a quarter
+
+```sh
+h1b-explorer download --dataset fy2026-q3
+h1b-explorer prepare --dataset fy2026-q3 --output data/rebuilt/fy2026-q3
+H1B_DATA_DIR=data/rebuilt h1b-explorer serve
+```
+
+Snapshots are immutable: preparation refuses to overwrite an existing published directory. To add Q4 alongside Q3:
+
+```sh
+h1b-explorer download --dataset fy2026-q4
+h1b-explorer prepare --dataset fy2026-q4
+h1b-explorer serve
+```
+
+Restart the server to discover the new manifest; it appears in the dataset selector without a layout change. For customized source locations, repeat `--source path/to/file.xlsx` for each input. CSV inputs with the official columns are also accepted. See `h1b-explorer prepare --help`.
+
+Environment settings: `H1B_DATA_DIR` selects the processed snapshot root, and `H1B_DATASET` chooses the initial snapshot ID. `h1b-explorer inspect` prints the manifests. `/healthz` reports loaded dataset IDs and returns 503 when data is missing.
+
+## Checks
+
+```sh
+pip install -e '.[dev]'
+pytest -q
+ruff check src tests
+```
+
+Tests use explicitly synthetic, temporary fixtures. The running app never substitutes synthetic records for missing data. CI runs the checks on Python 3.11 and 3.12.
+
+For an optional real-browser check, install `playwright`, have Google Chrome available, start the server, and run `python scripts/check_browser.py`. It checks actual map picking, two-city comparison, employer bar selection, reset, extreme-pay display, empty/error states, local-only asset requests and mobile overflow. It targets the included snapshot; screenshots are saved to ignored `artifacts/`.
