@@ -1,0 +1,89 @@
+/* Local camera controls. Camera gestures never query or filter the dataset. */
+(function () {
+  "use strict";
+
+  function mount(container, handlers) {
+    container.replaceChildren();
+    const toolbar = document.createElement("div");
+    toolbar.className = "camera-toolbar";
+    const modes = document.createElement("div");
+    modes.className = "camera-modes";
+    modes.setAttribute("role", "group");
+    modes.setAttribute("aria-label", "Map drag behavior");
+    const buttons = {};
+    for (const [mode, title] of [["rotate", "Rotate"], ["pan", "Pan"]]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = title;
+      button.id = `map-mode-${mode}`;
+      button.addEventListener("click", () => handlers.onMode(mode));
+      buttons[mode] = button;
+      modes.appendChild(button);
+    }
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.id = "map-reset-view";
+    reset.textContent = "Reset view";
+    reset.addEventListener("click", handlers.onReset);
+    toolbar.append(modes, reset);
+    const ranges = document.createElement("div");
+    ranges.className = "camera-ranges";
+    const controls = {};
+    for (const spec of [
+      {key: "bearing", title: "Rotation", min: 0, max: 360},
+      {key: "pitch", title: "Tilt", min: 0, max: 80}
+    ]) {
+      const field = document.createElement("div");
+      field.className = "camera-range-field";
+      const label = document.createElement("label");
+      label.htmlFor = `map-${spec.key}`;
+      const text = document.createElement("span");
+      text.textContent = spec.title;
+      const output = document.createElement("output");
+      output.htmlFor = label.htmlFor;
+      const input = document.createElement("input");
+      input.id = label.htmlFor;
+      input.type = "range";
+      input.min = spec.min;
+      input.max = spec.max;
+      input.step = 1;
+      input.addEventListener("input", () => handlers.onAngle(spec.key, Number(input.value)));
+      const limits = document.createElement("div");
+      limits.className = "camera-range-limits";
+      const low = document.createElement("span");
+      low.textContent = `${spec.min}°`;
+      const high = document.createElement("span");
+      high.textContent = `${spec.max}°`;
+      limits.append(low, high);
+      label.append(text, output);
+      field.append(label, input, limits);
+      ranges.appendChild(field);
+      controls[spec.key] = {input, output};
+    }
+    const hint = document.createElement("p");
+    hint.id = "map-navigation-hint";
+    hint.className = "camera-hint";
+    container.append(toolbar, ranges, hint);
+
+    return {
+      setState(view, mode) {
+        const angle = ((view.bearing % 360) + 360) % 360;
+        // Keep the 360° end point while the user is dragging that range thumb.
+        const bearing = angle === 0 && document.activeElement === controls.bearing.input
+          && Number(controls.bearing.input.value) === 360 ? 360 : Math.round(angle) % 360;
+        for (const [key, value] of [["bearing", bearing], ["pitch", Math.round(view.pitch)]]) {
+          controls[key].input.value = value;
+          controls[key].input.setAttribute("aria-valuetext", `${value} degrees`);
+          controls[key].output.textContent = `${value}°`;
+        }
+        for (const [key, button] of Object.entries(buttons)) {
+          button.setAttribute("aria-pressed", String(key === mode));
+        }
+        hint.textContent = mode === "rotate"
+          ? "Drag to rotate 360° and tilt · Shift-drag to pan · Scroll to zoom"
+          : "Drag to pan · Shift-drag to rotate and tilt · Scroll to zoom";
+      }
+    };
+  }
+  window.h1bCameraControls = {mount};
+})();

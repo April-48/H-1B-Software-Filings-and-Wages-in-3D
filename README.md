@@ -28,7 +28,9 @@ The CLI is also available as `python -m h1b_explorer`. The server binds to `127.
 - Compare the top 10 employers, wage boxplots and wage-level composition. Both cities share the same employer list and comparison axes.
 - Search an employer or click a ranking bar to filter the whole dashboard.
 - Enter optional minimum/maximum annual pay. The comparison label identifies pay-filtered distributions.
-- Use camera presets, column-height and opacity controls. Reset returns to the national overview.
+- Drag directly to rotate the map through 360° and tilt it; use Pan mode (or Shift-drag in Rotate mode) to move it. Scroll to zoom. Rotation (0–360°) and tilt (0–80°) sliders provide keyboard-accessible camera control.
+- Use camera presets and the 0.3×–3× column-height control. Height stays linear in cases; the baseline is fixed across filters. Major and selected cities show case labels above their columns.
+- Reset view restores the current geographic preset without clearing data filters. Reset returns the entire explorer to its national overview.
 
 Topline metrics and the map reflect employer/pay filters. City selection changes the comparison charts and selected-city summaries, preserving national map context. The map's salary and height scales stay fixed within each dataset, including after employer/pay filters. Changing column-height is a disclosed display adjustment.
 
@@ -109,4 +111,4 @@ ruff check src tests
 
 Tests use explicitly synthetic, temporary fixtures. The running app never substitutes synthetic records for missing data. CI runs the checks on Python 3.11 and 3.12.
 
-For an optional real-browser check, install `playwright`, have Google Chrome available, start the server, and run `python scripts/check_browser.py`. It checks actual map picking, two-city comparison, employer bar selection, reset, extreme-pay display, empty/error states, local-only asset requests and mobile overflow. It targets the included snapshot; screenshots are saved to ignored `artifacts/`.
+For an optional real-browser check, install `playwright`, have Google Chrome available, start the server, and run `python scripts/check_browser.py`. It checks rotation and tilt controls, real mouse-drag rotation, map picking, two-city comparison, employer bar selection, reset, extreme-pay display, empty/error states, local-only asset requests and mobile overflow. It targets the included snapshot; screenshots are saved to ignored `artifacts/`.

@@ -27,6 +27,34 @@ def run():
         page.wait_for_selector("#city-map canvas")
         page.wait_for_selector("#employer-chart .barlayer .point")
         assert page.locator(".map-error").count() == 0
+        expect(page.locator("#map-mode-rotate")).to_have_attribute("aria-pressed", "true")
+        expect(page.locator("#map-pitch")).to_have_value("60")
+        # Native sliders expose the complete rotation and tilt ranges to the keyboard.
+        page.locator("#map-bearing").focus()
+        page.locator("#map-bearing").press("Home")
+        expect(page.locator("#map-bearing")).to_have_value("0")
+        page.locator("#map-bearing").press("End")
+        expect(page.locator("#map-bearing")).to_have_value("360")
+        page.locator("#map-pitch").focus()
+        page.locator("#map-pitch").press("End")
+        expect(page.locator("#map-pitch")).to_have_value("80")
+        page.locator("#map-reset-view").click()
+        expect(page.locator("#map-pitch")).to_have_value("60")
+
+        # An ordinary left-button drag rotates; the slider must follow the camera.
+        page.locator("#city-map").scroll_into_view_if_needed()
+        bounds = page.locator("#city-map").bounding_box()
+        x, y = bounds["x"] + bounds["width"]*.6, bounds["y"] + bounds["height"]*.65
+        before = page.locator("#map-bearing").input_value()
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x + 130, y - 25, steps=12)
+        page.mouse.up()
+        expect(page.locator("#map-bearing")).not_to_have_value(before)
+        page.locator("#map-mode-pan").click()
+        expect(page.locator("#map-mode-pan")).to_have_attribute("aria-pressed", "true")
+        page.locator("#map-reset-view").click()
+        expect(page.locator("#map-mode-rotate")).to_have_attribute("aria-pressed", "true")
         page.screenshot(path=str(ROOT / "artifacts/overview.png"), full_page=True)
 
         def select_city(name):
@@ -57,8 +85,10 @@ def run():
         point = page.locator("#city-map").evaluate("""element => {
             const r=element.getBoundingClientRect();
             const v=new deck.WebMercatorViewport({width:r.width,height:r.height,
-                longitude:-97,latitude:38,zoom:3.15+Math.log2(r.width/900),pitch:40,bearing:-5});
-            const p=v.project([-122.351538,47.619335,700000]);
+                longitude:-97,latitude:38,zoom:3.35+Math.log2(r.width/900),
+                pitch:Number(document.getElementById('map-pitch').value),
+                bearing:Number(document.getElementById('map-bearing').value)});
+            const p=v.project([-122.351538,47.619335,1000000]);
             return {x:r.x+p[0],y:r.y+p[1]};
         }""")
         page.mouse.move(point["x"], point["y"])
@@ -94,7 +124,7 @@ def run():
         assert not errors, errors
         assert not console_errors, console_errors
         assert not remote_requests, remote_requests
-        print("Passed: real map picking, double-city selection, selection limit, pay range, employer bar filter, reset, empty/error states, mobile width and local-only assets.")
+        print("Passed: 360-degree rotation, tilt, actual drag rotation, pan mode, camera reset, real map picking, double-city selection, selection limit, pay range, employer bar filter, reset, empty/error states, mobile width and local-only assets.")
         browser.close()
 
 

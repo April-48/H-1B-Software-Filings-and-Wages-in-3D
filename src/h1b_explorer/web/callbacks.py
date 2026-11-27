@@ -86,7 +86,7 @@ def register_callbacks(app, service: ExplorerService):
             if not custom:
                 raise PreventUpdate
             return custom[0], *([no_update] * 6)
-        return None, None, None, "us", 1, .85, "focus"
+        return None, None, None, "us", 1, 1, "focus"
 
     @app.callback(Output("metrics", "children"), Output("employer-chart", "figure"),
                   Output("wage-chart", "figure"), Output("level-chart", "figure"),
@@ -120,7 +120,7 @@ def register_callbacks(app, service: ExplorerService):
                 else:
                     detail.append(html.Div([html.Strong(label), html.Span("No mapped cases under current filters. See comparison charts for any unlocated records.")]))
             if not detail:
-                detail = html.P("Select one or two cities to compare their employers, wages and wage levels. Drag to pan; Shift-drag to rotate. Scroll to zoom.")
+                detail = html.P("Select one or two cities to compare their employers, wages and wage levels. Use Rotate or Pan above to choose how dragging moves the map.")
             coverage = f"{summary['located']:,} of {summary['cases']:,} filtered cases are located on the map. {summary['cases']-summary['located']:,} unmatched cases remain in totals."
             color = result["color_range"]
             return (metrics, employer_ranking(result), wage_distribution(result, wage_range == "full"), wage_levels(result),

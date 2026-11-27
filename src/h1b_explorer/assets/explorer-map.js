@@ -3,22 +3,68 @@
   "use strict";
   const assetBase = new URL(".", document.currentScript.src);
   const cameras = {
-    us: {longitude: -97, latitude: 38, zoom: 3.15, pitch: 40, bearing: -5},
-    flat: {longitude: -97, latitude: 38, zoom: 3.15, pitch: 0, bearing: 0},
-    west: {longitude: -121, latitude: 39, zoom: 5, pitch: 48, bearing: 0},
-    east: {longitude: -74, latitude: 40.7, zoom: 5.5, pitch: 45, bearing: -12},
-    alaska: {longitude: -150, latitude: 64, zoom: 3.4, pitch: 35, bearing: 0},
-    hawaii: {longitude: -157, latitude: 20.8, zoom: 6, pitch: 35, bearing: 0},
-    territories: {longitude: -66.4, latitude: 18.2, zoom: 7, pitch: 35, bearing: 0}
+    us: {longitude: -97, latitude: 38, zoom: 3.35, pitch: 60, bearing: -15},
+    flat: {longitude: -97, latitude: 38, zoom: 3.35, pitch: 0, bearing: 0},
+    west: {longitude: -121, latitude: 39, zoom: 5, pitch: 60, bearing: 0},
+    east: {longitude: -74, latitude: 40.7, zoom: 5.5, pitch: 60, bearing: -12},
+    alaska: {longitude: -150, latitude: 64, zoom: 3.4, pitch: 55, bearing: 0},
+    hawaii: {longitude: -157, latitude: 20.8, zoom: 6, pitch: 55, bearing: 0},
+    territories: {longitude: -66.4, latitude: 18.2, zoom: 7, pitch: 55, bearing: 0}
   };
   let instance = null;
   let resources = null;
   let previousCamera = null;
   let previousDataset = null;
   let previousReset = null;
+  let currentView = null;
+  let cameraControls = null;
+  let dragMode = "rotate";
+  let resizeObserver = null;
+  let previousWidth = 0;
   let sequence = 0;
   const usd = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0});
   const integer = new Intl.NumberFormat("en-US");
+  const heightReferenceMeters = 1000000;
+
+  function widthForZoom(width) {
+    return Math.max(width - (width < 500 ? 80 : 0), 200);
+  }
+
+  function defaultView(camera, container) {
+    const preset = cameras[camera] || cameras.us;
+    return {...preset, zoom: preset.zoom + Math.log2(widthForZoom(container.clientWidth) / 900),
+      minZoom: 1, maxZoom: 13, minPitch: 0, maxPitch: 80};
+  }
+
+  function controllerOptions() {
+    return {dragMode, dragPan: true, dragRotate: true, touchRotate: true,
+      keyboard: true, inertia: 100, doubleClickZoom: false};
+  }
+
+  function setView(next) {
+    currentView = {...currentView, ...next};
+    currentView.pitch = Math.max(0, Math.min(80, currentView.pitch));
+    if (instance) instance.setProps({viewState: currentView});
+    if (cameraControls) cameraControls.setState(currentView, dragMode);
+  }
+
+  function mountNavigation(container) {
+    const host = document.getElementById("map-navigation");
+    if (cameraControls || !host) return;
+    cameraControls = window.h1bCameraControls.mount(host, {
+      onMode(mode) {
+        dragMode = mode;
+        if (instance) instance.setProps({controller: controllerOptions()});
+        cameraControls.setState(currentView, dragMode);
+      },
+      onAngle(key, value) { setView({[key]: value}); },
+      onReset() {
+        dragMode = "rotate";
+        if (instance) instance.setProps({controller: controllerOptions()});
+        setView(defaultView(previousCamera, container));
+      }
+    });
+  }
 
   function loadResources() {
     if (!resources) {
@@ -62,26 +108,39 @@
       if (request !== sequence) return "";
       const data = payload.cities || [];
       const selected = data.filter(city => city.selected);
+      const elevationScale = (heightReferenceMeters / Math.max(payload.max_cases, 1)) * (height || 1);
+      const labels = Array.from(new Map([...selected, ...data.slice(0, 3)]
+        .map(city => [city.city_id, city])).values());
       const layers = [
         new deck.GeoJsonLayer({id: "states", data: geography, pickable: false,
           filled: true, stroked: true, getFillColor: [226, 234, 242],
           getLineColor: [182, 196, 210], lineWidthMinPixels: .7}),
         new deck.ScatterplotLayer({id: "city-footprints", data, pickable: true,
-          getPosition: d => [d.longitude, d.latitude], getRadius: 5000,
-          radiusMinPixels: 2.7, getFillColor: d => d.color, opacity: .65}),
+          getPosition: d => [d.longitude, d.latitude], getRadius: 3000,
+          radiusMinPixels: 1.7, getFillColor: d => d.color, opacity: .4}),
         new deck.ColumnLayer({id: "city-filings", data, pickable: true,
-          diskResolution: 12, radius: 8500, extruded: true, opacity: opacity || .85,
+          diskResolution: 12, radius: 26000, extruded: true,
+          opacity: opacity || 1, flatShading: true,
           getPosition: d => [d.longitude, d.latitude], getElevation: d => d.cases,
-          elevationScale: (700000 / Math.max(payload.max_cases, 1)) * (height || 1),
-          getFillColor: d => d.color, material: {ambient: .75, diffuse: .4, shininess: 10}}),
+          elevationScale, getFillColor: d => d.color,
+          material: {ambient: .5, diffuse: .8, shininess: 16}}),
         new deck.ScatterplotLayer({id: "selected-cities", data: selected,
           getPosition: d => [d.longitude, d.latitude], filled: false, stroked: true,
           getRadius: 20000, radiusMinPixels: 8, radiusMaxPixels: 24,
           getLineColor: d => d.selection_index === 0 ? [41,95,166] : [194,100,41],
-          lineWidthMinPixels: 2.5, pickable: false})
+          lineWidthMinPixels: 2.5, pickable: false}),
+        new deck.TextLayer({id: "city-count-labels", data: labels, pickable: false,
+          getPosition: d => [d.longitude, d.latitude, d.cases * elevationScale],
+          getText: d => `${d.city_label}\n${integer.format(d.cases)} cases`,
+          getSize: 13, fontFamily: "Arial", fontWeight: 600,
+          getColor: [23, 45, 70], getTextAnchor: "middle", getAlignmentBaseline: "bottom",
+          getPixelOffset: [0, -8], billboard: true, background: true,
+          backgroundPadding: [5, 3], getBackgroundColor: [255, 255, 255, 235],
+          updateTriggers: {getPosition: [elevationScale]}})
       ];
       const props = {
-        layers,
+        layers, controller: controllerOptions(),
+        onViewStateChange: ({viewState}) => setView(viewState),
         getTooltip: ({object}) => object && object.city_id ? {
           text: `${object.city_label}\n${integer.format(object.cases)} unique LCA cases\n${usd.format(object.median_wage)} median annual pay\n${integer.format(object.employers)} employers${object.small_sample ? "\nSmall sample: n < 10" : ""}\nClick to toggle comparison`,
           style: {backgroundColor: "#172D46", color: "#FFFFFF", fontSize: "14px", lineHeight: "1.6", padding: "12px 15px", borderRadius: "8px", maxWidth: "300px"}
@@ -95,12 +154,13 @@
         getCursor: ({isDragging, isHovering}) => isDragging ? "grabbing" : (isHovering ? "pointer" : "grab")
       };
       if (!instance || previousCamera !== camera || previousDataset !== payload.dataset_id || previousReset !== reset) {
-        const view = cameras[camera] || cameras.us;
-        const responsiveZoom = view.zoom + Math.log2(Math.max(container.clientWidth, 280) / 900);
-        props.initialViewState = {...view, zoom: responsiveZoom, minZoom: 1, maxZoom: 13};
+        currentView = defaultView(camera, container);
+        if (previousDataset !== payload.dataset_id || previousReset !== reset) dragMode = "rotate";
+        props.controller = controllerOptions();
       }
+      props.viewState = currentView;
       if (!instance) {
-        instance = new deck.DeckGL({...props, container, controller: true,
+        instance = new deck.DeckGL({...props, container,
           mapStyle: null, parameters: {clearColor: [0.95, 0.97, 0.99, 1]}});
       } else {
         instance.setProps(props);
@@ -108,6 +168,19 @@
       previousCamera = camera;
       previousDataset = payload.dataset_id;
       previousReset = reset;
+      mountNavigation(container);
+      cameraControls.setState(currentView, dragMode);
+      if (!resizeObserver) {
+        previousWidth = container.clientWidth;
+        resizeObserver = new ResizeObserver(() => {
+          const width = container.clientWidth;
+          if (width > 0 && previousWidth > 0 && width !== previousWidth) {
+            setView({zoom: Math.max(1, Math.min(13, currentView.zoom + Math.log2(widthForZoom(width) / widthForZoom(previousWidth))))});
+          }
+          previousWidth = width;
+        });
+        resizeObserver.observe(container);
+      }
       return `${data.length} cities`;
     } catch (error) {
       showError(container, error);
@@ -115,5 +188,8 @@
     }
   }
   window.h1bMap = {update};
-  window.addEventListener("beforeunload", () => { if (instance) instance.finalize(); });
+  window.addEventListener("beforeunload", () => {
+    if (resizeObserver) resizeObserver.disconnect();
+    if (instance) instance.finalize();
+  });
 })();

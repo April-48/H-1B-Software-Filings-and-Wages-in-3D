@@ -8,6 +8,8 @@ The first implementation uses a modular monolith: one deployable Python service 
 
 The map uses a thin deck.gl browser adapter rather than an embedded pydeck HTML iframe. The adapter receives city aggregates, renders the layers and emits a city ID to Dash using `dash_clientside.set_props`. It owns camera state, not analytical filtering. Python remains responsible for the cohort, queries, quantiles, ranking and salary-color mapping.
 
+`camera-controls.js` owns only the native rotation/tilt inputs and drag-mode buttons. A controlled view state in `explorer-map.js` synchronizes gestures and controls locally, including continuous 360° bearing and 0–80° pitch. Camera gestures do not call Python or rerun data queries. Camera state survives data-filter updates; explicit presets and reset actions restore the view. Column footprints and face lighting improve readability, while elevations remain proportional to case counts on the dataset's fixed linear scale.
+
 ## Data flow
 
 ```text
