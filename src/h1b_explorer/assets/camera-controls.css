@@ -10,10 +10,22 @@
 .camera-range-field input {display: block; width: 100%; margin: 0; accent-color: var(--blue); cursor: pointer;}
 .camera-range-limits {display: flex; justify-content: space-between; color: var(--muted); font-size: .72rem; margin-top: 3px;}
 .camera-hint {font-size: .76rem; line-height: 1.6; color: var(--muted); margin-top: 10px;}
+.camera-zoom {display: flex; align-items: center; gap: 8px; margin-left: auto;}
+.camera-zoom output {min-width: 70px; text-align: center; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums;}
+.basemap-controls {display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; padding: 9px 20px; border-bottom: 1px solid var(--line); font-size: .76rem; color: var(--muted);}
+.street-detail-toggle {display: flex; align-items: center; gap: 7px; color: var(--ink);}
+.street-detail-toggle input {accent-color: var(--blue);}
+.basemap-attribution {position: absolute; z-index: 5; right: 0; bottom: 0; padding: 3px 7px; background: rgba(255,255,255,.94); font-size: 12px; line-height: 1.6;}
+.basemap-attribution a {color: var(--ink);}
+.map-detail-note {padding: 11px 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: .76rem; line-height: 1.6;}
 @media (max-width: 480px) {
   .map-navigation {padding: 10px 14px 14px;}
   .camera-ranges {gap: 16px;}
   .camera-toolbar button {min-height: 40px; padding: 7px 10px;}
+  .camera-toolbar {flex-wrap: wrap;}
+  .camera-zoom {order: 3; width: 100%; justify-content: center; margin-left: 0;}
+  .basemap-controls {padding: 9px 14px;}
+  .map-detail-note {padding: 11px 14px;}
 }
 @media (pointer: coarse) {
   .camera-toolbar button {min-height: 44px;}

@@ -22,11 +22,14 @@ def run():
         page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
         page.on("request", lambda request: remote_requests.append(request.url)
                 if not request.url.startswith(("http://127.0.0.1:8051", "data:", "blob:")) else None)
-        page.goto("http://127.0.0.1:8051", wait_until="networkidle")
+        # Keep automated browser checks off public map-tile services.
+        # Live street detail is checked manually in the visible preview.
+        page.goto("http://127.0.0.1:8051/?basemap=offline", wait_until="networkidle")
         expect(page.locator("#metrics")).to_contain_text("111,508")
         page.wait_for_selector("#city-map canvas")
         page.wait_for_selector("#employer-chart .barlayer .point")
         assert page.locator(".map-error").count() == 0
+        expect(page.locator("#map-basemap-status")).to_have_text("Offline state map")
         expect(page.locator("#map-mode-rotate")).to_have_attribute("aria-pressed", "true")
         expect(page.locator("#map-pitch")).to_have_value("60")
         # Native sliders expose the complete rotation and tilt ranges to the keyboard.

@@ -25,7 +25,26 @@
     reset.id = "map-reset-view";
     reset.textContent = "Reset view";
     reset.addEventListener("click", handlers.onReset);
-    toolbar.append(modes, reset);
+    const zoom = document.createElement("div");
+    zoom.className = "camera-zoom";
+    zoom.setAttribute("role", "group");
+    zoom.setAttribute("aria-label", "Map zoom");
+    const zoomOut = document.createElement("button");
+    zoomOut.type = "button";
+    zoomOut.id = "map-zoom-out";
+    zoomOut.textContent = "−";
+    zoomOut.setAttribute("aria-label", "Zoom out");
+    zoomOut.addEventListener("click", () => handlers.onZoom(-1));
+    const zoomValue = document.createElement("output");
+    zoomValue.id = "map-zoom-value";
+    const zoomIn = document.createElement("button");
+    zoomIn.type = "button";
+    zoomIn.id = "map-zoom-in";
+    zoomIn.textContent = "+";
+    zoomIn.setAttribute("aria-label", "Zoom in");
+    zoomIn.addEventListener("click", () => handlers.onZoom(1));
+    zoom.append(zoomOut, zoomValue, zoomIn);
+    toolbar.append(modes, zoom, reset);
     const ranges = document.createElement("div");
     ranges.className = "camera-ranges";
     const controls = {};
@@ -67,6 +86,9 @@
 
     return {
       setState(view, mode) {
+        zoomValue.textContent = `Zoom ${view.zoom.toFixed(1)}`;
+        zoomOut.disabled = view.zoom <= 1;
+        zoomIn.disabled = view.zoom >= 18;
         const angle = ((view.bearing % 360) + 360) % 360;
         // Keep the 360° end point while the user is dragging that range thumb.
         const bearing = angle === 0 && document.activeElement === controls.bearing.input

@@ -18,6 +18,8 @@
   let previousReset = null;
   let currentView = null;
   let cameraControls = null;
+  let basemap = null;
+  let buildLayers = null;
   let dragMode = "rotate";
   let resizeObserver = null;
   let previousWidth = 0;
@@ -33,7 +35,7 @@
   function defaultView(camera, container) {
     const preset = cameras[camera] || cameras.us;
     return {...preset, zoom: preset.zoom + Math.log2(widthForZoom(container.clientWidth) / 900),
-      minZoom: 1, maxZoom: 13, minPitch: 0, maxPitch: 80};
+      minZoom: 1, maxZoom: 18, minPitch: 0, maxPitch: 80};
   }
 
   function controllerOptions() {
@@ -44,7 +46,8 @@
   function setView(next) {
     currentView = {...currentView, ...next};
     currentView.pitch = Math.max(0, Math.min(80, currentView.pitch));
-    if (instance) instance.setProps({viewState: currentView});
+    currentView.zoom = Math.max(1, Math.min(18, currentView.zoom));
+    if (instance) instance.setProps({viewState: currentView, layers: buildLayers()});
     if (cameraControls) cameraControls.setState(currentView, dragMode);
   }
 
@@ -57,6 +60,7 @@
         if (instance) instance.setProps({controller: controllerOptions()});
         cameraControls.setState(currentView, dragMode);
       },
+      onZoom(change) { setView({zoom: currentView.zoom + change}); },
       onAngle(key, value) { setView({[key]: value}); },
       onReset() {
         dragMode = "rotate";
@@ -108,38 +112,47 @@
       if (request !== sequence) return "";
       const data = payload.cities || [];
       const selected = data.filter(city => city.selected);
-      const elevationScale = (heightReferenceMeters / Math.max(payload.max_cases, 1)) * (height || 1);
+      const baseElevationScale = (heightReferenceMeters / Math.max(payload.max_cases, 1)) * (height || 1);
+      if (!basemap) {
+        basemap = window.h1bBasemap.mount(document.getElementById("map-basemap-controls"), () => {
+          if (instance) instance.setProps({layers: buildLayers()});
+        });
+      }
       const labels = Array.from(new Map([...selected, ...data.slice(0, 3)]
         .map(city => [city.city_id, city])).values());
-      const layers = [
-        new deck.GeoJsonLayer({id: "states", data: geography, pickable: false,
-          filled: true, stroked: true, getFillColor: [226, 234, 242],
-          getLineColor: [182, 196, 210], lineWidthMinPixels: .7}),
-        new deck.ScatterplotLayer({id: "city-footprints", data, pickable: true,
-          getPosition: d => [d.longitude, d.latitude], getRadius: 3000,
-          radiusMinPixels: 1.7, getFillColor: d => d.color, opacity: .4}),
-        new deck.ColumnLayer({id: "city-filings", data, pickable: true,
-          diskResolution: 12, radius: 26000, extruded: true,
-          opacity: opacity || 1, flatShading: true,
-          getPosition: d => [d.longitude, d.latitude], getElevation: d => d.cases,
-          elevationScale, getFillColor: d => d.color,
-          material: {ambient: .5, diffuse: .8, shininess: 16}}),
-        new deck.ScatterplotLayer({id: "selected-cities", data: selected,
-          getPosition: d => [d.longitude, d.latitude], filled: false, stroked: true,
-          getRadius: 20000, radiusMinPixels: 8, radiusMaxPixels: 24,
-          getLineColor: d => d.selection_index === 0 ? [41,95,166] : [194,100,41],
-          lineWidthMinPixels: 2.5, pickable: false}),
-        new deck.TextLayer({id: "city-count-labels", data: labels, pickable: false,
-          getPosition: d => [d.longitude, d.latitude, d.cases * elevationScale],
-          getText: d => `${d.city_label}\n${integer.format(d.cases)} cases`,
-          getSize: 13, fontFamily: "Arial", fontWeight: 600,
-          getColor: [23, 45, 70], getTextAnchor: "middle", getAlignmentBaseline: "bottom",
-          getPixelOffset: [0, -8], billboard: true, background: true,
-          backgroundPadding: [5, 3], getBackgroundColor: [255, 255, 255, 235],
-          updateTriggers: {getPosition: [elevationScale]}})
-      ];
+      buildLayers = () => {
+        const geometry = window.h1bBasemap.geometry(currentView, defaultView("us", container).zoom, baseElevationScale);
+        return [
+          new deck.GeoJsonLayer({id: "states", data: geography, pickable: false,
+            filled: true, stroked: true, getFillColor: [226, 234, 242],
+            getLineColor: [182, 196, 210], lineWidthMinPixels: .7}),
+          ...basemap.layer(deck),
+          new deck.ScatterplotLayer({id: "city-footprints", data, pickable: true,
+            getPosition: d => [d.longitude, d.latitude], getRadius: geometry.markerRadius,
+            radiusMinPixels: 1.7, getFillColor: d => d.color, opacity: .4}),
+          new deck.ColumnLayer({id: "city-filings", data, pickable: true,
+            diskResolution: 12, radius: geometry.radius, extruded: true,
+            opacity: opacity || 1, flatShading: true,
+            getPosition: d => [d.longitude, d.latitude], getElevation: d => d.cases,
+            elevationScale: geometry.elevationScale, getFillColor: d => d.color,
+            material: {ambient: .5, diffuse: .8, shininess: 16}}),
+          new deck.ScatterplotLayer({id: "selected-cities", data: selected,
+            getPosition: d => [d.longitude, d.latitude], filled: false, stroked: true,
+            getRadius: geometry.selectionRadius, radiusMinPixels: 8, radiusMaxPixels: 24,
+            getLineColor: d => d.selection_index === 0 ? [41,95,166] : [194,100,41],
+            lineWidthMinPixels: 2.5, pickable: false}),
+          new deck.TextLayer({id: "city-count-labels", data: labels, pickable: false,
+            getPosition: d => [d.longitude, d.latitude, d.cases * geometry.elevationScale],
+            getText: d => `${d.city_label}\n${integer.format(d.cases)} cases`,
+            getSize: 13, fontFamily: "Arial", fontWeight: 600,
+            getColor: [23, 45, 70], getTextAnchor: "middle", getAlignmentBaseline: "bottom",
+            getPixelOffset: [0, -8], billboard: true, background: true,
+            backgroundPadding: [5, 3], getBackgroundColor: [255, 255, 255, 235],
+            updateTriggers: {getPosition: [geometry.elevationScale]}})
+        ];
+      };
       const props = {
-        layers, controller: controllerOptions(),
+        controller: controllerOptions(),
         onViewStateChange: ({viewState}) => setView(viewState),
         getTooltip: ({object}) => object && object.city_id ? {
           text: `${object.city_label}\n${integer.format(object.cases)} unique LCA cases\n${usd.format(object.median_wage)} median annual pay\n${integer.format(object.employers)} employers${object.small_sample ? "\nSmall sample: n < 10" : ""}\nClick to toggle comparison`,
@@ -159,6 +172,7 @@
         props.controller = controllerOptions();
       }
       props.viewState = currentView;
+      props.layers = buildLayers();
       if (!instance) {
         instance = new deck.DeckGL({...props, container,
           mapStyle: null, parameters: {clearColor: [0.95, 0.97, 0.99, 1]}});
@@ -175,7 +189,7 @@
         resizeObserver = new ResizeObserver(() => {
           const width = container.clientWidth;
           if (width > 0 && previousWidth > 0 && width !== previousWidth) {
-            setView({zoom: Math.max(1, Math.min(13, currentView.zoom + Math.log2(widthForZoom(width) / widthForZoom(previousWidth))))});
+            setView({zoom: Math.max(1, Math.min(18, currentView.zoom + Math.log2(widthForZoom(width) / widthForZoom(previousWidth))))});
           }
           previousWidth = width;
         });

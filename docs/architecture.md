@@ -8,7 +8,11 @@ The first implementation uses a modular monolith: one deployable Python service 
 
 The map uses a thin deck.gl browser adapter rather than an embedded pydeck HTML iframe. The adapter receives city aggregates, renders the layers and emits a city ID to Dash using `dash_clientside.set_props`. It owns camera state, not analytical filtering. Python remains responsible for the cohort, queries, quantiles, ranking and salary-color mapping.
 
-`camera-controls.js` owns only the native rotation/tilt inputs and drag-mode buttons. A controlled view state in `explorer-map.js` synchronizes gestures and controls locally, including continuous 360° bearing and 0–80° pitch. Camera gestures do not call Python or rerun data queries. Camera state survives data-filter updates; explicit presets and reset actions restore the view. Column footprints and face lighting improve readability, while elevations remain proportional to case counts on the dataset's fixed linear scale.
+`camera-controls.js` owns the native rotation/tilt inputs, zoom buttons and drag-mode buttons. A controlled view state in `explorer-map.js` synchronizes gestures and controls locally, including continuous 360° bearing, 0–80° pitch and zoom through level 18. Camera gestures do not call Python or rerun data queries. Camera state survives data-filter updates; explicit presets and reset actions restore the view. Column display sizes adapt to camera zoom, while elevations remain proportional to case counts on the dataset's fixed baseline.
+
+`basemap.js` isolates the optional online street layer from the data and offline state geometry. deck.gl TileLayer and BitmapLayer load only the visible XYZ tiles at the appropriate resolution; renderer state and tile cache survive camera updates through stable layer IDs. Four concurrent requests, a 150 ms debounce and a 96-tile cache bound network and memory use. Browser HTTP caching is preserved. Cached lower-resolution tiles can fill gaps until more detailed tiles arrive. Turning street detail off removes the network layer; source failure leaves local state geometry and all analytical views available.
+
+The tile URL and visible attribution are runtime settings, so a production deployment can select another provider without changing map code. No authentication credentials, source refresh, bulk tile prefetch or offline tile archiving are introduced. Automated UI checks use offline mode; online street detail is verified in a visible browser. Aggregate city columns are explicitly distinguished from exact worksite addresses at street zoom.
 
 ## Data flow
 
@@ -48,7 +52,7 @@ The Dash development server is used locally. A public deployment additionally ne
 
 - City selection affects detail charts, not the national map population or topline metrics.
 - Employer and pay filters affect all views. Pay-filtered distributions are explicitly labeled.
-- Map color and height domains use the baseline snapshot, so filtering does not silently rescale magnitudes.
+- Map color and case-count domains use the baseline snapshot, so filtering does not silently rescale magnitudes. Camera zoom adjusts only display exaggeration and footprints, preserving every case-count ratio.
 - National medians and boxplots are computed from cases, never averages of city medians.
 - Wage-level shares include N/A and sum to 100% for every nonempty comparison group.
 - Unlocated cases stay in national totals and city comparisons; coverage explains the map difference.

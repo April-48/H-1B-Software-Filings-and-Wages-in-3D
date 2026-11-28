@@ -2,7 +2,7 @@
 
 A Python/Dash explorer for comparing historical H-1B software developer LCA filings and reported annual wages across US cities and employers.
 
-The first version includes a real FY2026 Q3 cumulative processed snapshot. Raw Excel files are deliberately excluded from Git. After installation, the app runs locally without source downloads, map tokens, a database server, or third-party CDN requests.
+The app includes a real FY2026 Q3 cumulative processed snapshot. Raw Excel files are deliberately excluded from Git. The app, data and map engine run locally without source downloads, map tokens or a database server. Street detail loads OpenStreetMap tiles over the internet only for the visible map area. Uncheck **Street detail (online)**, or open `http://127.0.0.1:8051/?basemap=offline`, to use the local state map without external requests.
 
 This snapshot contains **111,508 eligible cases**, **13,727 standardized employer names**, and **3,231 city/state labels**. **103,555 cases (92.9%)** are mapped to **2,279 unambiguous Census places**; **7,953 unmatched cases** remain in totals and comparisons. These counts are recorded in `data/processed/fy2026-q3/manifest.json`.
 
@@ -29,10 +29,11 @@ The CLI is also available as `python -m h1b_explorer`. The server binds to `127.
 - Search an employer or click a ranking bar to filter the whole dashboard.
 - Enter optional minimum/maximum annual pay. The comparison label identifies pay-filtered distributions.
 - Drag directly to rotate the map through 360° and tilt it; use Pan mode (or Shift-drag in Rotate mode) to move it. Scroll to zoom. Rotation (0–360°) and tilt (0–80°) sliders provide keyboard-accessible camera control.
-- Use camera presets and the 0.3×–3× column-height control. Height stays linear in cases; the baseline is fixed across filters. Major and selected cities show case labels above their columns.
+- Scroll or use **+ / −** to zoom up to street level. City names, roads and street grids become more detailed as the map requests higher-resolution tiles. A top-down tilt helps read street labels.
+- Use camera presets and the 0.3×–3× column-height control. Height stays linear in cases; the baseline is fixed across filters. Column display width and height adapt to camera zoom so close-up views remain readable. Major and selected cities show case labels above their columns.
 - Reset view restores the current geographic preset without clearing data filters. Reset returns the entire explorer to its national overview.
 
-Topline metrics and the map reflect employer/pay filters. City selection changes the comparison charts and selected-city summaries, preserving national map context. The map's salary and height scales stay fixed within each dataset, including after employer/pay filters. Changing column-height is a disclosed display adjustment.
+Topline metrics and the map reflect employer/pay filters. City selection changes the comparison charts and selected-city summaries, preserving map context. The map's salary domain and case-count ratios stay fixed within each dataset, including after employer/pay filters. Zoom and the column-height control adjust display size, not case counts. City columns use representative city points; street detail does not turn them into exact worksite addresses.
 
 ## Source and measurement
 
@@ -71,6 +72,8 @@ src/h1b_explorer/
     layout.py             Page composition
     callbacks.py          UI adapters and orchestration
   assets/
+    basemap.js            Viewport-only street tiles and adaptive marker sizing
+    camera-controls.js    Local rotation, tilt, zoom and drag controls
     explorer-map.js       deck.gl adapter and map-to-Dash events
     style.css             Responsive page styles
     geo/                  Locally served state boundaries
@@ -101,14 +104,17 @@ Restart the server to discover the new manifest; it appears in the dataset selec
 
 Environment settings: `H1B_DATA_DIR` selects the processed snapshot root, and `H1B_DATASET` chooses the initial snapshot ID. `h1b-explorer inspect` prints the manifests. `/healthz` reports loaded dataset IDs and returns 503 when data is missing.
 
+The default street-map provider is OpenStreetMap. Tiles use normal browser HTTP caching, four concurrent requests and a bounded 96-tile in-memory cache; there is no bulk download or offline tile archive. For heavier production traffic, configure a suitable provider or self-hosted XYZ tiles using `H1B_TILE_URL` (with `{z}`, `{x}`, `{y}` placeholders), `H1B_TILE_ATTRIBUTION` and `H1B_TILE_ATTRIBUTION_URL`. Restart the server after changing these settings. Keep provider attribution visible and follow the selected provider's usage policy. The default policy is [OpenStreetMap's Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/).
+
 ## Checks
 
 ```sh
 pip install -e '.[dev]'
 pytest -q
 ruff check src tests
+node --test tests/js/*.test.cjs
 ```
 
 Tests use explicitly synthetic, temporary fixtures. The running app never substitutes synthetic records for missing data. CI runs the checks on Python 3.11 and 3.12.
 
-For an optional real-browser check, install `playwright`, have Google Chrome available, start the server, and run `python scripts/check_browser.py`. It checks rotation and tilt controls, real mouse-drag rotation, map picking, two-city comparison, employer bar selection, reset, extreme-pay display, empty/error states, local-only asset requests and mobile overflow. It targets the included snapshot; screenshots are saved to ignored `artifacts/`.
+For an optional real-browser check, install `playwright`, have Google Chrome available, start the server, and run `python scripts/check_browser.py`. It checks rotation and tilt controls, real mouse-drag rotation, map picking, two-city comparison, employer bar selection, reset, extreme-pay display, empty/error states, local-only asset requests and mobile overflow. The automated check explicitly uses offline mode and never requests public map tiles. Check online street detail interactively in a visible browser. It targets the included snapshot; screenshots are saved to ignored `artifacts/`.
