@@ -1,9 +1,10 @@
-/* Viewport-only street tiles with an independent offline fallback and bounded cache. */
+/* Sharp vector streets; online rendering is independent of local city data. */
 (function () {
   "use strict";
+  const emptyStyle = {version: 8, sources: {}, layers: []};
 
   function mount(host, onChange) {
-    const tileUrl = host.dataset.tileUrl;
+    const styleUrl = host.dataset.styleUrl;
     let enabled = new URLSearchParams(window.location.search).get("basemap") !== "offline";
     let hadError = false;
     let loaded = false;
@@ -14,7 +15,7 @@
     toggle.id = "map-street-detail";
     toggle.checked = enabled;
     const title = document.createElement("span");
-    title.textContent = "Street detail (online)";
+    title.textContent = "Vector streets (online)";
     label.append(toggle, title);
     const status = document.createElement("span");
     status.id = "map-basemap-status";
@@ -23,13 +24,12 @@
 
     function showStatus() {
       const text = !enabled ? "Offline state map" : hadError
-        ? "Some street tiles could not load; the offline map remains available."
-        : loaded ? "Zoom in for city names, roads and streets."
-        : "Loading street map…";
+        ? "Some street detail could not load. Toggle to retry; local columns remain available."
+        : loaded ? "Vector roads and labels · sharp at every zoom"
+        : "Loading vector streets…";
       if (status.textContent !== text) status.textContent = text;
       status.dataset.state = !enabled ? "offline" : hadError ? "partial" : loaded ? "ready" : "loading";
     }
-
     toggle.addEventListener("change", () => {
       enabled = toggle.checked;
       loaded = false;
@@ -40,44 +40,48 @@
     showStatus();
 
     return {
-      layer(deck) {
-        if (!enabled) return [];
-        return [new deck.TileLayer({
-          id: "street-basemap", data: tileUrl,
-          minZoom: 0, maxZoom: 19, tileSize: 256,
-          maxRequests: 4, maxCacheSize: 96, debounceTime: 150,
-          refinementStrategy: "best-available", pickable: false,
-          extent: [-180, -85.051129, 180, 85.051129],
-          onTileLoad() { loaded = true; showStatus(); },
-          onTileError() { hadError = true; showStatus(); },
-          renderSubLayers(props) {
-            if (!props.data) return null;
-            const box = props.tile.boundingBox;
-            const bounds = Array.isArray(box)
-              ? [box[0][0], box[0][1], box[1][0], box[1][1]]
-              : [props.tile.bbox.west, props.tile.bbox.south, props.tile.bbox.east, props.tile.bbox.north];
-            return new deck.BitmapLayer(props, {
-              data: null, image: props.data,
-              bounds, pickable: false
-            });
+      style() { return enabled ? styleUrl : emptyStyle; },
+      needsFallback() { return !enabled || !loaded; },
+      bind(map) {
+        map.on("style.load", () => {
+          // Keep street labels facing the screen instead of flattening them at 55° tilt.
+          for (const layer of map.getStyle().layers || []) {
+            if (layer.type !== "symbol" || !layer.layout?.["text-field"]) continue;
+            map.setLayoutProperty(layer.id, "text-pitch-alignment", "viewport");
+            map.setPaintProperty(layer.id, "text-halo-color", "#ffffff");
+            map.setPaintProperty(layer.id, "text-halo-width", 1.25);
           }
-        })];
+        });
+        map.on("idle", () => {
+          if (!enabled || loaded || !map.isStyleLoaded()) return;
+          loaded = true;
+          showStatus();
+          onChange();
+        });
+        // Registering a handler also suppresses the engine's default console error.
+        map.on("error", () => { hadError = true; showStatus(); });
       }
     };
   }
 
-  // Display exaggeration follows camera zoom; every city retains the same case ratio.
-  function geometry(view, referenceZoom, baseElevationScale) {
+  function metersPerPixel(view) {
     const zoom = Math.max(1, Math.min(18, view.zoom));
     const latitude = Math.max(-80, Math.min(80, view.latitude));
-    const metersPerPixel = 40075016.686 * Math.cos(latitude * Math.PI / 180) / (512 * 2 ** zoom);
+    return 40075016.686 * Math.cos(latitude * Math.PI / 180) / (512 * 2 ** zoom);
+  }
+
+  // One shared linear count scale, independent of filters and the focused city.
+  // At street zoom the largest baseline column occupies ~150 map pixels before tilt.
+  function geometry(view, baseElevationScale) {
+    const mpp = metersPerPixel(view);
+    const detail = Math.max(0, Math.min(1, (view.zoom - 7) / 4));
     return {
-      radius: Math.max(1, Math.min(26000, metersPerPixel * 3.5)),
-      elevationScale: baseElevationScale * Math.min(1, 2 ** (referenceZoom - zoom)),
-      markerRadius: Math.max(1, metersPerPixel * 2),
-      selectionRadius: Math.max(1, metersPerPixel * 10)
+      radius: Math.max(.05, Math.min(26000, mpp * (3.5 + 4 * detail))),
+      elevationScale: baseElevationScale * Math.min(1, mpp * (180 - 30 * detail) / 1000000),
+      markerRadius: Math.max(.05, mpp * 2.5),
+      selectionRadius: Math.max(.05, mpp * 12)
     };
   }
 
-  window.h1bBasemap = {mount, geometry};
+  window.h1bBasemap = {mount, geometry, metersPerPixel};
 })();

@@ -32,6 +32,17 @@ def run():
         expect(page.locator("#map-basemap-status")).to_have_text("Offline state map")
         expect(page.locator("#map-mode-rotate")).to_have_attribute("aria-pressed", "true")
         expect(page.locator("#map-pitch")).to_have_value("60")
+        # City focus preserves 3D tilt and leaves case filters alone, including at street zoom.
+        page.locator("#map-focus-city").select_option(label="New York, NY · 5,087 cases")
+        page.locator("#map-city-detail").click()
+        expect(page.locator("#map-pitch")).to_have_value("55")
+        expect(page.locator("#map-zoom-value")).to_have_text("Zoom 14.0")
+        expect(page.locator("#metrics")).to_contain_text("111,508")
+        page.locator("#map-zoom-in").click()
+        page.locator("#map-zoom-in").click()
+        expect(page.locator("#map-zoom-value")).to_have_text("Zoom 16.0")
+        page.locator("#map-reset-view").click()
+
         # Native sliders expose the complete rotation and tilt ranges to the keyboard.
         page.locator("#map-bearing").focus()
         page.locator("#map-bearing").press("Home")

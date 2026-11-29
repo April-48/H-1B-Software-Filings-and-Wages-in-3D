@@ -2,7 +2,7 @@
 
 A Python/Dash explorer for comparing historical H-1B software developer LCA filings and reported annual wages across US cities and employers.
 
-The app includes a real FY2026 Q3 cumulative processed snapshot. Raw Excel files are deliberately excluded from Git. The app, data and map engine run locally without source downloads, map tokens or a database server. Street detail loads OpenStreetMap tiles over the internet only for the visible map area. Uncheck **Street detail (online)**, or open `http://127.0.0.1:8051/?basemap=offline`, to use the local state map without external requests.
+The app includes a real FY2026 Q3 cumulative processed snapshot. Raw Excel files are deliberately excluded from Git. The app, data and map engine run locally without source downloads, map tokens or a database server. Street detail uses a MapLibre vector basemap from OpenFreeMap: roads and labels are redrawn sharply at each zoom and display resolution. Uncheck **Vector streets (online)**, or open `http://127.0.0.1:8051/?basemap=offline`, to use the local state map without external requests.
 
 This snapshot contains **111,508 eligible cases**, **13,727 standardized employer names**, and **3,231 city/state labels**. **103,555 cases (92.9%)** are mapped to **2,279 unambiguous Census places**; **7,953 unmatched cases** remain in totals and comparisons. These counts are recorded in `data/processed/fy2026-q3/manifest.json`.
 
@@ -33,7 +33,7 @@ The CLI is also available as `python -m h1b_explorer`. The server binds to `127.
 - Use camera presets and the 0.3×–3× column-height control. Height stays linear in cases; the baseline is fixed across filters. Column display width and height adapt to camera zoom so close-up views remain readable. Major and selected cities show case labels above their columns.
 - Reset view restores the current geographic preset without clearing data filters. Reset returns the entire explorer to its national overview.
 
-Topline metrics and the map reflect employer/pay filters. City selection changes the comparison charts and selected-city summaries, preserving map context. The map's salary domain and case-count ratios stay fixed within each dataset, including after employer/pay filters. Zoom and the column-height control adjust display size, not case counts. City columns use representative city points; street detail does not turn them into exact worksite addresses.
+Topline metrics and the map reflect employer/pay filters. City selection changes the comparison charts and selected-city summaries, preserving map context. The map's salary domain and case-count ratios stay fixed within each dataset, including after employer/pay filters. Zoom and the column-height control adjust display size, not case counts. Choose a city in **City detail** and press **3D street view** to center its representative point at street zoom with 55° tilt. Street-level columns keep a readable 15-map-pixel diameter and a common linear count scale; the largest baseline column is 150 map pixels tall before perspective. Labels give exact case counts. The local renderers use at least 2× pixel resolution. City columns use representative city points; street detail does not turn them into exact worksite addresses.
 
 ## Source and measurement
 
@@ -72,7 +72,7 @@ src/h1b_explorer/
     layout.py             Page composition
     callbacks.py          UI adapters and orchestration
   assets/
-    basemap.js            Viewport-only street tiles and adaptive marker sizing
+    basemap.js            Vector streets, offline fallback and adaptive column sizing
     camera-controls.js    Local rotation, tilt, zoom and drag controls
     explorer-map.js       deck.gl adapter and map-to-Dash events
     style.css             Responsive page styles
@@ -104,7 +104,7 @@ Restart the server to discover the new manifest; it appears in the dataset selec
 
 Environment settings: `H1B_DATA_DIR` selects the processed snapshot root, and `H1B_DATASET` chooses the initial snapshot ID. `h1b-explorer inspect` prints the manifests. `/healthz` reports loaded dataset IDs and returns 503 when data is missing.
 
-The default street-map provider is OpenStreetMap. Tiles use normal browser HTTP caching, four concurrent requests and a bounded 96-tile in-memory cache; there is no bulk download or offline tile archive. For heavier production traffic, configure a suitable provider or self-hosted XYZ tiles using `H1B_TILE_URL` (with `{z}`, `{x}`, `{y}` placeholders), `H1B_TILE_ATTRIBUTION` and `H1B_TILE_ATTRIBUTION_URL`. Restart the server after changing these settings. Keep provider attribution visible and follow the selected provider's usage policy. The default policy is [OpenStreetMap's Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/).
+The default vector basemap is [OpenFreeMap Positron](https://openfreemap.org/quick_start/), rendered by locally vendored MapLibre GL JS 4.7.1. Only the style, visible vector tiles, fonts and sprites need internet access. MapLibre uses browser caching and a bounded 96-tile cache per source; there is no prefetch or offline tile archive. Attribution to OpenFreeMap, OpenMapTiles and OpenStreetMap is displayed on the map. Configure another compatible MapLibre style or your own tile infrastructure with `H1B_MAP_STYLE_URL`, then restart the server. The basemap adapter owns online/offline readiness and failure status; the map adapter owns the camera and data layers. The local state geometry and aggregated city columns remain usable when the provider fails or is disabled. `?basemap=offline` uses an empty style with no remote sources, glyphs or sprites. Provider docs: [OpenFreeMap](https://openfreemap.org/).
 
 ## Checks
 

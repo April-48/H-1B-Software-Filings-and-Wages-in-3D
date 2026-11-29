@@ -11,7 +11,7 @@ def create_app(settings: Settings | None = None) -> Dash:
     settings = settings or Settings.from_env()
     repository = Repository(settings)
     app = Dash(__name__, assets_folder=str(PACKAGE_ROOT / "assets"),
-               assets_ignore=r"deck\.gl-.*\.js", title="H-1B Software Filings and Wages in 3D",
+               assets_ignore=r"(deck\.gl-|maplibre-gl-).*\.js", title="H-1B Software Filings and Wages in 3D",
                update_title="Updating comparison…")
     app.layout = build_layout(repository, settings.default_dataset)
     if repository.snapshots:

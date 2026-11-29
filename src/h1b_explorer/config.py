@@ -42,14 +42,10 @@ class Settings:
     small_sample_n: int = 10
     top_employers: int = 10
     outlier_limit: int = 200
-    street_tile_url: str = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-    tile_attribution_text: str = "© OpenStreetMap contributors"
-    tile_attribution_url: str = "https://www.openstreetmap.org/copyright"
+    map_style_url: str = "https://tiles.openfreemap.org/styles/positron"
 
     @classmethod
     def from_env(cls) -> "Settings":
         return cls(Path(os.environ.get("H1B_DATA_DIR", PROJECT_ROOT / "data/processed")),
                    os.environ.get("H1B_DATASET", "fy2026-q3"),
-                   street_tile_url=os.environ.get("H1B_TILE_URL", cls.street_tile_url),
-                   tile_attribution_text=os.environ.get("H1B_TILE_ATTRIBUTION", cls.tile_attribution_text),
-                   tile_attribution_url=os.environ.get("H1B_TILE_ATTRIBUTION_URL", cls.tile_attribution_url))
+                   map_style_url=os.environ.get("H1B_MAP_STYLE_URL", cls.map_style_url))
