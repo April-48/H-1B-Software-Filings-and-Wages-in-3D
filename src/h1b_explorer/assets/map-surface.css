@@ -1,0 +1,24 @@
+.map-stage {position: relative; isolation: isolate; background: #f2f7fc;}
+.map-overlay-controls {position: absolute; inset: 0; z-index: 10; pointer-events: none; font-size: 13px;}
+.map-overlay-controls button {pointer-events: auto; min-height: 40px; border: 1px solid #cbd5e1; border-radius: 7px; background: rgba(255,255,255,.97); color: #172d46; padding: 8px 12px; font: inherit; font-weight: 600; box-shadow: 0 2px 8px #172d4614; cursor: pointer;}
+.map-overlay-controls button:hover {background: #edf3fb;}
+.map-overlay-controls button:focus-visible {outline: 3px solid #3769b0; outline-offset: 3px;}
+.map-overlay-controls button:disabled {opacity: .45; cursor: default;}
+.map-overlay-controls button[aria-pressed="true"] {background: #295fa6; border-color: #295fa6; color: white;}
+.map-surface-header {position: absolute; inset: 12px 12px auto; display: flex; justify-content: space-between; align-items: center; gap: 12px;}
+.map-surface-header>span {padding: 8px 10px; background: rgba(255,255,255,.94); border-radius: 6px; color: #172d46; font-weight: 600;}
+.map-surface-tools {position: absolute; left: 12px; top: 66px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px;}
+.map-surface-modes {display: flex; gap: 4px;}
+.map-surface-modes button {font-size: 12px; padding: 7px 10px;}
+.map-surface-zoom {display: flex; flex-direction: column; gap: 4px;}
+.map-surface-zoom button {width: 44px; height: 44px; font-size: 27px; padding: 0; line-height: 1;}
+.map-surface-footer {position: absolute; left: 12px; right: 12px; bottom: 30px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 12px; color: #172d46; font-size: 11px;}
+.map-surface-footer>* {padding: 5px 7px; background: rgba(255,255,255,.94); border-radius: 4px; font-variant-numeric: tabular-nums;}
+.map-surface-announcement {position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap;}
+.map-stage.map-expanded {position: fixed; inset: 0; z-index: 10000; width: 100vw; height: 100vh; height: 100dvh; margin: 0; border: 0; border-radius: 0;}
+.map-stage.map-expanded .city-map {width: 100%; height: 100%;}
+.map-stage:fullscreen {width: 100vw; height: 100vh; height: 100dvh; background: #f2f7fc;}
+html.map-fullscreen-open, html.map-fullscreen-open body {overflow: hidden;}
+@media (pointer: coarse) {
+  .map-overlay-controls button {min-height: 44px;}
+}

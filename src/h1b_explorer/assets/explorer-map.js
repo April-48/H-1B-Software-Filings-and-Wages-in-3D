@@ -18,11 +18,13 @@
   let previousReset = null;
   let currentView = null;
   let cameraControls = null;
+  let surfaceControls = null;
   let basemap = null;
   let buildLayers = null;
-  let dragMode = "rotate";
+  let dragMode = "pan";
   let resizeObserver = null;
   let previousWidth = 0;
+  let previousHeight = 0;
   let sequence = 0;
   let currentCities = [];
   let focusedCityId = null;
@@ -52,16 +54,18 @@
     currentView.zoom = Math.max(1, Math.min(18, currentView.zoom));
     if (instance) instance.setProps({viewState: currentView, layers: buildLayers()});
     if (cameraControls) cameraControls.setState(currentView, dragMode);
+    if (surfaceControls) surfaceControls.setState(currentView, dragMode);
   }
 
   function mountNavigation(container) {
     const host = document.getElementById("map-navigation");
     if (cameraControls || !host) return;
-    cameraControls = window.h1bCameraControls.mount(host, {
+    const handlers = {
       onMode(mode) {
         dragMode = mode;
         if (instance) instance.setProps({controller: controllerOptions()});
         cameraControls.setState(currentView, dragMode);
+        if (surfaceControls) surfaceControls.setState(currentView, dragMode);
       },
       onZoom(change) { setView({zoom: currentView.zoom + change}); },
       onAngle(key, value) { setView({[key]: value}); },
@@ -73,12 +77,15 @@
         setView({longitude: city.longitude, latitude: city.latitude, zoom: 14,
           pitch: 55, bearing: 0});
       },
+      onTilt() { setView({pitch: 55}); },
       onReset() {
-        dragMode = "rotate";
+        dragMode = "pan";
         if (instance) instance.setProps({controller: controllerOptions()});
         setView(defaultView(previousCamera, container));
       }
-    });
+    };
+    cameraControls = window.h1bCameraControls.mount(host, handlers);
+    surfaceControls = window.h1bMapSurface.mount(document.getElementById("map-stage"), handlers);
   }
 
   function loadResources() {
@@ -195,7 +202,7 @@
       };
       if (!instance || previousCamera !== camera || previousDataset !== payload.dataset_id || previousReset !== reset) {
         currentView = defaultView(camera, container);
-        if (previousDataset !== payload.dataset_id || previousReset !== reset) dragMode = "rotate";
+        if (previousDataset !== payload.dataset_id || previousReset !== reset) dragMode = "pan";
         props.controller = controllerOptions();
       }
       props.viewState = currentView;
@@ -217,14 +224,20 @@
       mountNavigation(container);
       if (citiesChanged) cameraControls.setCities(data, focusedCityId);
       cameraControls.setState(currentView, dragMode);
+      surfaceControls.setState(currentView, dragMode);
       if (!resizeObserver) {
         previousWidth = container.clientWidth;
+        previousHeight = container.clientHeight;
         resizeObserver = new ResizeObserver(() => {
           const width = container.clientWidth;
+          const height = container.clientHeight;
           if (width > 0 && previousWidth > 0 && width !== previousWidth) {
             setView({zoom: Math.max(1, Math.min(18, currentView.zoom + Math.log2(widthForZoom(width) / widthForZoom(previousWidth))))});
+          } else if (height > 0 && height !== previousHeight) {
+            setView({});
           }
           previousWidth = width;
+          previousHeight = height;
         });
         resizeObserver.observe(container);
       }
@@ -237,6 +250,7 @@
   window.h1bMap = {update};
   window.addEventListener("beforeunload", () => {
     if (resizeObserver) resizeObserver.disconnect();
+    if (surfaceControls) surfaceControls.destroy();
     if (instance) instance.finalize();
   });
 })();

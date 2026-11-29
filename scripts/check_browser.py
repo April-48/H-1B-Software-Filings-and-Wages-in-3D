@@ -30,7 +30,8 @@ def run():
         page.wait_for_selector("#employer-chart .barlayer .point")
         assert page.locator(".map-error").count() == 0
         expect(page.locator("#map-basemap-status")).to_have_text("Offline state map")
-        expect(page.locator("#map-mode-rotate")).to_have_attribute("aria-pressed", "true")
+        expect(page.locator("#map-mode-pan")).to_have_attribute("aria-pressed", "true")
+        expect(page.locator("#map-overlay-pan")).to_have_attribute("aria-pressed", "true")
         expect(page.locator("#map-pitch")).to_have_value("60")
         # City focus preserves 3D tilt and leaves case filters alone, including at street zoom.
         page.locator("#map-focus-city").select_option(label="New York, NY · 5,087 cases")
@@ -41,6 +42,19 @@ def run():
         page.locator("#map-zoom-in").click()
         page.locator("#map-zoom-in").click()
         expect(page.locator("#map-zoom-value")).to_have_text("Zoom 16.0")
+
+        # Fullscreen retains the renderer, controls and filters, including in embeds.
+        page.locator("#map-fullscreen").click()
+        expect(page.locator("#map-fullscreen")).to_have_attribute("aria-expanded", "true")
+        page.wait_for_function("document.getElementById('city-map').clientHeight >= innerHeight - 1")
+        before_zoom = float(page.locator("#map-zoom-value").inner_text().split()[1])
+        page.locator("#map-overlay-zoom-out").click()
+        expect(page.locator("#map-zoom-value")).to_have_text(f"Zoom {before_zoom - 1:.1f}")
+        page.locator("#map-overlay-zoom-in").click()
+        expect(page.locator("#map-zoom-value")).to_have_text(f"Zoom {before_zoom:.1f}")
+        expect(page.locator("#metrics")).to_contain_text("111,508")
+        page.locator("#map-fullscreen").press("Escape")
+        expect(page.locator("#map-fullscreen")).to_have_attribute("aria-expanded", "false")
         page.locator("#map-reset-view").click()
 
         # Native sliders expose the complete rotation and tilt ranges to the keyboard.
@@ -55,7 +69,8 @@ def run():
         page.locator("#map-reset-view").click()
         expect(page.locator("#map-pitch")).to_have_value("60")
 
-        # An ordinary left-button drag rotates; the slider must follow the camera.
+        # Dragging pans by default. Rotate mode still supports a plain left-button drag.
+        page.locator("#map-mode-rotate").click()
         page.locator("#city-map").scroll_into_view_if_needed()
         bounds = page.locator("#city-map").bounding_box()
         x, y = bounds["x"] + bounds["width"]*.6, bounds["y"] + bounds["height"]*.65
@@ -68,7 +83,7 @@ def run():
         page.locator("#map-mode-pan").click()
         expect(page.locator("#map-mode-pan")).to_have_attribute("aria-pressed", "true")
         page.locator("#map-reset-view").click()
-        expect(page.locator("#map-mode-rotate")).to_have_attribute("aria-pressed", "true")
+        expect(page.locator("#map-mode-pan")).to_have_attribute("aria-pressed", "true")
         page.screenshot(path=str(ROOT / "artifacts/overview.png"), full_page=True)
 
         def select_city(name):

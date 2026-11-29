@@ -28,8 +28,9 @@ The CLI is also available as `python -m h1b_explorer`. The server binds to `127.
 - Compare the top 10 employers, wage boxplots and wage-level composition. Both cities share the same employer list and comparison axes.
 - Search an employer or click a ranking bar to filter the whole dashboard.
 - Enter optional minimum/maximum annual pay. The comparison label identifies pay-filtered distributions.
-- Drag directly to rotate the map through 360° and tilt it; use Pan mode (or Shift-drag in Rotate mode) to move it. Scroll to zoom. Rotation (0–360°) and tilt (0–80°) sliders provide keyboard-accessible camera control.
-- Scroll or use **+ / −** to zoom up to street level. City names, roads and street grids become more detailed as the map requests higher-resolution tiles. A top-down tilt helps read street labels.
+- Drag directly to move the map. Switch to **Rotate**, or hold Shift while dragging, to rotate through 360° and tilt. Rotation (0–360°) and tilt (0–80°) sliders provide keyboard-accessible camera control.
+- Click **Fullscreen** in the map's upper-right corner to expand it. **Exit fullscreen** or Escape returns to the dashboard. Supporting browsers use native screen fullscreen; embedded browsers fall back to filling their preview window. The current location, city selection and filters are preserved.
+- Scroll or use the map's persistent **+ / −** buttons to zoom up to street level, including in fullscreen. **Move / Rotate** switches the drag behavior, and **3D** restores a 55° tilt. Roads and street labels redraw as vectors; labels stay facing the screen at a 3D tilt.
 - Use camera presets and the 0.3×–3× column-height control. Height stays linear in cases; the baseline is fixed across filters. Column display width and height adapt to camera zoom so close-up views remain readable. Major and selected cities show case labels above their columns.
 - Reset view restores the current geographic preset without clearing data filters. Reset returns the entire explorer to its national overview.
 
@@ -75,6 +76,7 @@ src/h1b_explorer/
     basemap.js            Vector streets, offline fallback and adaptive column sizing
     camera-controls.js    Local rotation, tilt, zoom and drag controls
     explorer-map.js       deck.gl adapter and map-to-Dash events
+    map-surface.js        On-map tools, fullscreen lifecycle and keyboard access
     style.css             Responsive page styles
     geo/                  Locally served state boundaries
     vendor/               Pinned, locally served map engine and notices

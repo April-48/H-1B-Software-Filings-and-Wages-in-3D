@@ -9,6 +9,8 @@ def test_app_factory_health_and_layout(repository):
     assert client.get("/_dash-layout").status_code == 200
     assert client.get("/assets/explorer-map.js").status_code == 200
     assert client.get("/assets/basemap.js").status_code == 200
+    assert client.get("/assets/map-surface.js").status_code == 200
+    assert client.get("/assets/map-surface.css").status_code == 200
     assert client.get("/assets/vendor/deck.gl-9.1.14.min.js").status_code == 200
     assert client.get("/assets/vendor/maplibre-gl-4.7.1.min.js").status_code == 200
     assert client.get("/assets/vendor/maplibre-gl-4.7.1.css").status_code == 200
