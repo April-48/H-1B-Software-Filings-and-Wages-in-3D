@@ -37,6 +37,14 @@ def test_filters_empty_results_and_parameterization(repository):
         assert builder(empty).layout.annotations
 
 
+def test_city_comparison_retains_counts_and_a_non_color_series_cue(repository):
+    result = ExplorerService(repository).explore("fy2026-q3", Filters(cities=("NY|ALPHA", "WA|BETA")))
+    figure = employer_ranking(result)
+    assert [trace.name for trace in figure.data] == ["Alpha, NY", "Beta, WA"]
+    assert [trace.marker.pattern.shape for trace in figure.data] == ["", "/"]
+    assert [sum(trace.x) for trace in figure.data] == [3, 2]
+
+
 def test_map_scales_stay_fixed_and_only_aggregates_cross_boundary(repository):
     service = ExplorerService(repository)
     full = service.explore("fy2026-q3", Filters())

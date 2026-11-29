@@ -15,7 +15,7 @@ For a new environment, use Python 3.11 or 3.12 (tested on 3.12):
 ```sh
 python3.12 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.lock
+pip install -r requirements.txt
 h1b-explorer serve
 ```
 
@@ -23,6 +23,8 @@ The CLI is also available as `python -m h1b_explorer`. The server binds to `127.
 
 ## Explore
 
+- Open **Filter & compare** to search employers, compare cities or set an annual pay range. **Map settings** contains camera presets, height, opacity and detailed camera controls. City focus, fullscreen and on-map navigation stay immediately accessible.
+- **Read the current view** describes mapped-city concentration, the listed employers' share and either the interquartile pay interval or the difference between two city medians. These notes recompute from the filtered aggregates, label their populations and flag small samples.
 - Browse the map: column height encodes unique cases; color encodes city median reported annual pay. Hover for exact values, employers and small-sample flags.
 - Click one or two cities, or use the searchable city selector. Click a selected city again to remove it.
 - Compare the top 10 employers, wage boxplots and wage-level composition. Both cities share the same employer list and comparison axes.
@@ -67,6 +69,7 @@ src/h1b_explorer/
   services.py             Application boundary used by the UI
   visualization/
     figures.py            Pure Plotly figure builders
+    insights.py           Scoped findings from the same case aggregates
     map.py                City-only map payload and stable encoding
   web/
     app.py                App factory and health endpoint

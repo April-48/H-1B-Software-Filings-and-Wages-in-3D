@@ -1,0 +1,2 @@
+# Reuse the pinned environment and install this package in editable mode.
+-r requirements.lock

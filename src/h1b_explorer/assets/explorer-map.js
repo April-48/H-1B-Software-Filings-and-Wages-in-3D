@@ -84,7 +84,7 @@
         setView(defaultView(previousCamera, container));
       }
     };
-    cameraControls = window.h1bCameraControls.mount(host, handlers);
+    cameraControls = window.h1bCameraControls.mount(host, handlers, document.getElementById("map-city-shortcuts"));
     surfaceControls = window.h1bMapSurface.mount(document.getElementById("map-stage"), handlers);
   }
 
@@ -149,7 +149,7 @@
         const geometry = window.h1bBasemap.geometry(currentView, baseElevationScale);
         const viewport = new deck.WebMercatorViewport({...currentView,
           width: container.clientWidth, height: container.clientHeight});
-        const visible = currentView.zoom < 8 ? data.slice(0, 3) : data.filter(city => {
+        const visible = currentView.zoom < 8 ? data.slice(0, 2) : data.filter(city => {
           const [x, y] = viewport.project([city.longitude, city.latitude]);
           return x > 20 && x < viewport.width - 20 && y > 30 && y < viewport.height - 20;
         }).slice(0, 4);
@@ -172,14 +172,14 @@
           new deck.ScatterplotLayer({id: "selected-cities", data: selected,
             getPosition: d => [d.longitude, d.latitude], filled: false, stroked: true,
             getRadius: geometry.selectionRadius, radiusMinPixels: 8, radiusMaxPixels: 24,
-            getLineColor: d => d.selection_index === 0 ? [41,95,166] : [194,100,41],
+            getLineColor: d => d.selection_index === 0 ? [18,112,97] : [184,103,61],
             lineWidthMinPixels: 2.5, pickable: false}),
           new deck.TextLayer({id: "city-count-labels", data: labels, pickable: false,
             getPosition: d => [d.longitude, d.latitude, d.cases * geometry.elevationScale],
             getText: d => `${d.city_label}\n${integer.format(d.cases)} cases`,
             getSize: 14, fontFamily: "Arial", fontWeight: 600, outlineWidth: 2,
             outlineColor: [255, 255, 255, 255], fontSettings: {sdf: true},
-            getColor: [23, 45, 70], getTextAnchor: "middle", getAlignmentBaseline: "bottom",
+            getColor: [24, 61, 51], getTextAnchor: "middle", getAlignmentBaseline: "bottom",
             getPixelOffset: [0, -8], billboard: true, background: true,
             backgroundPadding: [5, 3], getBackgroundColor: [255, 255, 255, 235],
             updateTriggers: {getPosition: [geometry.elevationScale]}})
@@ -190,7 +190,7 @@
         onViewStateChange: ({viewState}) => setView(viewState),
         getTooltip: ({object}) => object && object.city_id ? {
           text: `${object.city_label}\n${integer.format(object.cases)} unique LCA cases\n${usd.format(object.median_wage)} median annual pay\n${integer.format(object.employers)} employers${object.small_sample ? "\nSmall sample: n < 10" : ""}\nClick to toggle comparison`,
-          style: {backgroundColor: "#172D46", color: "#FFFFFF", fontSize: "14px", lineHeight: "1.6", padding: "12px 15px", borderRadius: "8px", maxWidth: "300px"}
+          style: {backgroundColor: "#183D33", color: "#FFFFFF", fontSize: "14px", lineHeight: "1.6", padding: "12px 15px", borderRadius: "10px", maxWidth: "300px"}
         } : null,
         onClick: ({object}) => {
           if (object && object.city_id && window.dash_clientside) {

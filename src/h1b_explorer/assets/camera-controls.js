@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  function mount(container, handlers) {
+  function mount(container, handlers, detailHost) {
     container.replaceChildren();
     const toolbar = document.createElement("div");
     toolbar.className = "camera-toolbar";
@@ -96,7 +96,8 @@
     const hint = document.createElement("p");
     hint.id = "map-navigation-hint";
     hint.className = "camera-hint";
-    container.append(toolbar, detail, ranges, hint);
+    container.append(toolbar, ranges, hint);
+    (detailHost || container).appendChild(detail);
 
     return {
       setCities(cities, focusedId) {

@@ -6,6 +6,7 @@ from dash.exceptions import PreventUpdate
 from h1b_explorer.domain import Filters, toggle_city
 from h1b_explorer.services import ExplorerService
 from h1b_explorer.visualization.figures import employer_ranking, wage_distribution, wage_levels
+from h1b_explorer.visualization.insights import view_insights
 from h1b_explorer.visualization.map import map_payload
 
 logger = logging.getLogger(__name__)
@@ -93,6 +94,7 @@ def register_callbacks(app, service: ExplorerService):
                   Output("map-data", "data"), Output("comparison-label", "children"),
                   Output("coverage-note", "children"), Output("city-detail", "children"),
                   Output("color-labels", "children"), Output("query-error", "children"),
+                  Output("view-insights", "children"),
                   Input("dataset", "value"), Input("employer", "value"),
                   Input("wage-min", "value"), Input("wage-max", "value"), Input("selection", "data"),
                   Input("wage-range", "value"))
@@ -123,15 +125,20 @@ def register_callbacks(app, service: ExplorerService):
                 detail = html.P("Select one or two cities to compare their employers, wages and wage levels. Use Rotate or Pan above to choose how dragging moves the map.")
             coverage = f"{summary['located']:,} of {summary['cases']:,} filtered cases are located on the map. {summary['cases']-summary['located']:,} unmatched cases remain in totals."
             color = result["color_range"]
+            insights = [html.Article([
+                html.Span(card["scope"], className="insight-scope"),
+                html.H3(card["title"]), html.Strong(card["value"], className="insight-value"),
+                html.P(card["note"]),
+            ], className="insight-card") for card in view_insights(result, repository.settings.small_sample_n)]
             return (metrics, employer_ranking(result), wage_distribution(result, wage_range == "full"), wage_levels(result),
                     map_payload(result, filters.cities, repository.settings.small_sample_n),
                     comparison, coverage, detail,
-                    [html.Span(money(color["low"])), html.Span(money(color["high"]))], "")
+                    [html.Span(money(color["low"])), html.Span(money(color["high"]))], "", insights)
         except ValueError as error:
-            return (*([no_update] * 9), str(error) + " Previous valid results remain visible.")
+            return (*([no_update] * 9), str(error) + " Previous valid results remain visible.", no_update)
         except Exception:
             logger.exception("Explorer query failed")
-            return (*([no_update] * 9), "The data could not be loaded. Check the server log and processed snapshot.")
+            return (*([no_update] * 9), "The data could not be loaded. Check the server log and processed snapshot.", no_update)
 
     app.clientside_callback(
         """function(payload, camera, height, opacity, reset) {

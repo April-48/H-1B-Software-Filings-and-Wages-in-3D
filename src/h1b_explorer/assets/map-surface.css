@@ -1,24 +1,32 @@
-.map-stage {position: relative; isolation: isolate; background: #f2f7fc;}
-.map-overlay-controls {position: absolute; inset: 0; z-index: 10; pointer-events: none; font-size: 13px;}
-.map-overlay-controls button {pointer-events: auto; min-height: 40px; border: 1px solid #cbd5e1; border-radius: 7px; background: rgba(255,255,255,.97); color: #172d46; padding: 8px 12px; font: inherit; font-weight: 600; box-shadow: 0 2px 8px #172d4614; cursor: pointer;}
-.map-overlay-controls button:hover {background: #edf3fb;}
-.map-overlay-controls button:focus-visible {outline: 3px solid #3769b0; outline-offset: 3px;}
+.map-stage {position: relative; isolation: isolate; background: #f0f5f1;}
+.map-overlay-controls {position: absolute; inset: 0; z-index: 10; pointer-events: none; font-size: 14px;}
+.map-overlay-controls button {pointer-events: auto; min-height: 40px; border: 1px solid #dce6df; border-radius: 10px; background: rgba(255,255,255,.97); color: #234b3d; padding: 9px 13px; font: inherit; font-weight: 600; box-shadow: 0 3px 12px #183d3310; cursor: pointer;}
+.map-overlay-controls button:hover {background: #eaf3ec; border-color: #b7d1c1;}
+.map-overlay-controls button:focus-visible {outline: 3px solid #75b7a4; outline-offset: 3px;}
 .map-overlay-controls button:disabled {opacity: .45; cursor: default;}
-.map-overlay-controls button[aria-pressed="true"] {background: #295fa6; border-color: #295fa6; color: white;}
-.map-surface-header {position: absolute; inset: 12px 12px auto; display: flex; justify-content: space-between; align-items: center; gap: 12px;}
-.map-surface-header>span {padding: 8px 10px; background: rgba(255,255,255,.94); border-radius: 6px; color: #172d46; font-weight: 600;}
-.map-surface-tools {position: absolute; left: 12px; top: 66px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px;}
-.map-surface-modes {display: flex; gap: 4px;}
-.map-surface-modes button {font-size: 12px; padding: 7px 10px;}
-.map-surface-zoom {display: flex; flex-direction: column; gap: 4px;}
-.map-surface-zoom button {width: 44px; height: 44px; font-size: 27px; padding: 0; line-height: 1;}
-.map-surface-footer {position: absolute; left: 12px; right: 12px; bottom: 30px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 12px; color: #172d46; font-size: 11px;}
-.map-surface-footer>* {padding: 5px 7px; background: rgba(255,255,255,.94); border-radius: 4px; font-variant-numeric: tabular-nums;}
+.map-overlay-controls button[aria-pressed="true"] {background: #183d33; border-color: #183d33; color: white; box-shadow: none;}
+.map-surface-header {position: absolute; inset: 16px 16px auto; display: flex; justify-content: space-between; align-items: center; gap: 12px;}
+.map-surface-header>span {padding: 9px 12px; background: #fffffff2; border: 1px solid #e0e9e3; border-radius: 10px; color: #234b3d; font-size: 12px; font-weight: 600; box-shadow: 0 3px 12px #183d3308;}
+.map-surface-tools {position: absolute; inset: 72px 16px 76px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px;}
+.map-surface-modes {position: absolute; right: 0; bottom: 0; display: flex; gap: 2px; padding: 3px; background: #fffffff7; border: 1px solid #e0e9e3; border-radius: 11px; box-shadow: 0 3px 12px #183d3310;}
+.map-surface-modes button {font-size: 14px; min-height: 34px; padding: 7px 10px; border: 0; border-radius: 7px; background: transparent; box-shadow: none;}
+.map-surface-zoom {display: flex; flex-direction: column; background: white; border: 1px solid #dce6df; border-radius: 11px; overflow: hidden; box-shadow: 0 3px 12px #183d3310;}
+.map-surface-zoom button {width: 44px; height: 44px; font-size: 26px; font-weight: 400; padding: 0; line-height: 1; border: 0; border-radius: 0; box-shadow: none;}
+.map-surface-zoom button:first-child {border-bottom: 1px solid #e0e9e3;}
+.map-surface-footer {position: absolute; left: 16px; right: 16px; bottom: 30px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 5px 12px; color: #355347; font-size: 11px;}
+.map-surface-footer>* {padding: 6px 9px; background: rgba(255,255,255,.96); border: 1px solid #e0e9e3; border-radius: 6px; font-variant-numeric: tabular-nums;}
+.map-surface-footer>span {display: none;}
+.map-expanded .map-surface-footer>span {display: inline;}
 .map-surface-announcement {position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap;}
 .map-stage.map-expanded {position: fixed; inset: 0; z-index: 10000; width: 100vw; height: 100vh; height: 100dvh; margin: 0; border: 0; border-radius: 0;}
 .map-stage.map-expanded .city-map {width: 100%; height: 100%;}
-.map-stage:fullscreen {width: 100vw; height: 100vh; height: 100dvh; background: #f2f7fc;}
+.map-stage:fullscreen {width: 100vw; height: 100vh; height: 100dvh; background: #f0f5f1;}
 html.map-fullscreen-open, html.map-fullscreen-open body {overflow: hidden;}
-@media (pointer: coarse) {
-  .map-overlay-controls button {min-height: 44px;}
+@media (max-width: 600px) {
+  .map-surface-header {inset: 12px 12px auto;}
+  .map-surface-tools {left: 12px; right: 12px; top: 66px;}
+  .map-surface-footer {left: 12px; right: 12px;}
+  .map-surface-footer>span {display: none;}
+  .map-expanded .map-surface-footer>span {display: inline;}
 }
+@media (pointer: coarse) {.map-overlay-controls button {min-height: 44px;}}

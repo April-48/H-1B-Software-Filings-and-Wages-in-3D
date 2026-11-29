@@ -39,18 +39,30 @@ def build_layout(repository: Repository, default_dataset: str):
     return html.Main([
         dcc.Store(id="selection", data=[]), dcc.Store(id="map-click"),
         dcc.Store(id="map-data"), html.Div(id="map-sink", hidden=True),
+        html.Nav([
+            html.A([html.Span([html.I(), html.I(), html.I()], className="brand-mark",
+                              **{"aria-hidden": "true"}),
+                    html.Span([html.Strong("H-1B Atlas"), html.Small("SOFTWARE FILINGS · UNITED STATES")])],
+                   href="#", className="brand"),
+            html.Div([html.A("Explorer", href="#explorer", className="nav-active"),
+                      html.A("About the data", href="#methodology")], className="nav-links"),
+        ], className="top-nav", **{"aria-label": "Main navigation"}),
         html.Header([
             html.Div([
-                html.P("PUBLIC LCA DATA EXPLORER", className="eyebrow"),
+                html.P("A NEW PERSPECTIVE ON PUBLIC LCA DATA", className="eyebrow"),
                 html.H1(["H-1B Software Filings", html.Br(), html.Span("and Wages in 3D")]),
-                html.P("Compare the cities and employers behind certified software developer filings.",
+                html.P("Explore filing concentration, compare city pay, and see which employers file most.",
                        className="intro"),
             ]),
-            html.Div([html.Span("U.S. Department of Labor", className="source-name"),
+            html.Div([html.Span("THE DATA BEHIND THE VIEW", className="source-eyebrow"),
+                      html.Span("U.S. Department of Labor", className="source-name"),
                       html.P(id="period-label"),
                       html.A("Data & methodology", href="#methodology")], className="header-source"),
         ], className="page-header"),
-        html.Section([
+        html.Details([
+            html.Summary([html.Span("Filter & compare", className="filter-summary-title"),
+                          html.Span("Employer, cities & annual pay", className="filter-summary-hint")]),
+            html.Section([
             field("Disclosure snapshot", dcc.Dropdown(id="dataset", options=datasets,
                   value=dataset, clearable=False)),
             field("Employer", dcc.Dropdown(id="employer", placeholder="All employers",
@@ -65,17 +77,22 @@ def build_layout(repository: Repository, default_dataset: str):
                 dcc.Input(id="wage-max", type="number", min=0, placeholder="Max", debounce=True),
             ], className="wage-inputs")], className="filter-field"),
             html.Button("Reset", id="reset", n_clicks=0, className="reset-button"),
-        ], className="filter-bar", **{"aria-label": "Explorer filters"}),
+            ], className="filter-bar", **{"aria-label": "Explorer filters"}),
+        ], id="explorer-filters", className="filter-drawer"),
         html.Div(id="selection-message", className="selection-message", role="status"),
         html.Div(id="query-error", className="query-error", role="alert"),
         dcc.Loading(type="circle", delay_show=350, children=[
             html.Section(id="metrics", className="metrics", **{"aria-label": "Current filter totals"}),
             html.Div([
                 html.Section([
-                    html.Div([html.Div([html.H2("Where are employers filing?"),
+                    html.Div([html.Div([html.P("GEOGRAPHIC EXPLORER", className="section-kicker"),
+                                        html.H2("Where are employers filing?"),
                                         html.P("Height shows cases. Color shows median reported annual pay.")]),
-                              html.Span("National context", className="panel-subtitle")],
+                              html.Span("Interactive 3D map", className="map-badge")],
                              className="panel-heading map-heading"),
+                    html.Div(id="map-city-shortcuts", className="map-city-shortcuts"),
+                    html.Details([
+                        html.Summary("Map settings"),
                     html.Div([
                         field("View", dcc.Dropdown(id="camera", value="us", clearable=False,
                               options=[{"label": label, "value": key} for key, label in [
@@ -93,6 +110,7 @@ def build_layout(repository: Repository, default_dataset: str):
                              **{"aria-label": "3D map rotation and tilt controls"}),
                     html.Div(id="map-basemap-controls", className="basemap-controls",
                              **{"data-style-url": repository.settings.map_style_url}),
+                    ], id="map-settings", className="map-settings"),
                     html.Div([
                         html.Div(id="city-map", className="city-map", role="region",
                                  **{"aria-label": "Interactive 3D US city map. Drag to move; Shift-drag to rotate."}),
@@ -108,17 +126,24 @@ def build_layout(repository: Repository, default_dataset: str):
                              className="map-legend"),
                     html.Div(id="coverage-note", className="coverage-note"),
                     html.Div(id="city-detail", className="city-detail"),
-                ], className="panel map-panel"),
+                ], id="explorer", className="panel map-panel"),
                 html.Div([
                     html.Div(id="comparison-label", className="comparison-label", role="status"),
                     chart_panel("Employers by filing volume", "Top 10 · unique cases", "employer-chart",
-                                "Two cities share the same employer list and case-count axis. Click a bar to filter an employer."),
+                                "Cities share one employer list and count axis. Solid / hatched bars distinguish the two cities. Click a bar to filter an employer."),
                     chart_panel("Reported annual pay", "Distribution · USD/year", "wage-chart",
                                 "Boxes use all cases. Focus uses a shared whisker-based axis; full range includes extremes. Up to 200 outlier dots per group. Extreme reported values can reflect filing errors."),
                     chart_panel("LCA wage-level composition", "Share within each group", "level-chart",
                                 "N/A includes unavailable or unrecognized levels and stays in the denominator. These are LCA wage levels."),
                 ], className="comparison-panels"),
             ], className="workspace"),
+            html.Section([
+                html.Div([html.P("BEYOND THE MAP", className="section-kicker"),
+                          html.H2("Read the current view"),
+                          html.P("Findings from the current filters and comparison, with their scope shown.")],
+                         className="insights-heading"),
+                html.Div(id="view-insights", className="insight-grid", role="status"),
+            ], className="insights-section"),
         ]),
         html.Section([
             html.Div([html.H2("Read the filings in context"),

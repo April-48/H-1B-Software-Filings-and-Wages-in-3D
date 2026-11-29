@@ -29,7 +29,7 @@
     const zoomOut = button("map-overlay-zoom-out", "−", "Zoom map out", () => handlers.onZoom(-1));
     zoom.append(zoomIn, zoomOut);
     const tilt = button("map-overlay-tilt", "3D", "Restore 3D tilt", handlers.onTilt);
-    tools.append(modes, zoom, tilt);
+    tools.append(zoom, tilt, modes);
     const footer = document.createElement("div");
     footer.className = "map-surface-footer";
     const viewValue = document.createElement("output");

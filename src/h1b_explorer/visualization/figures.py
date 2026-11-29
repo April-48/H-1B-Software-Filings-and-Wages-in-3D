@@ -4,19 +4,20 @@ import plotly.graph_objects as go
 
 from h1b_explorer.domain import WAGE_LEVELS
 
-SERIES = ("#295FA6", "#C26429")
+SERIES = ("#127061", "#B8673D")
 
 
 def base_figure(height: int = 270) -> go.Figure:
     figure = go.Figure()
     figure.update_layout(template="plotly_white", height=height,
                          margin=dict(l=20, r=20, t=20, b=35),
-                         font=dict(family="Arial, sans-serif", size=13, color="#26364C"),
+                         font=dict(family="Inter, Arial, sans-serif", size=13, color="#334D45"),
                          paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
                          legend=dict(orientation="h", y=1.15, x=0),
+                         hoverlabel=dict(bgcolor="#183D33", font_color="white", bordercolor="#183D33"),
                          uirevision="h1b-v1")
-    figure.update_xaxes(gridcolor="#E8EDF3", zeroline=False)
-    figure.update_yaxes(gridcolor="#E8EDF3", zeroline=False)
+    figure.update_xaxes(gridcolor="#E9EFEB", zeroline=False, title_font_size=12)
+    figure.update_yaxes(gridcolor="#E9EFEB", zeroline=False, title_font_size=12)
     return figure
 
 
@@ -39,6 +40,7 @@ def employer_ranking(result: dict) -> go.Figure:
                 for employer in order]
         figure.add_bar(x=[r["cases"] for r in rows], y=order, orientation="h", name=scope,
                        marker_color=SERIES[index % 2],
+                       marker_pattern_shape="" if index == 0 else "/",
                        customdata=[[employer, r["median_wage"]] for employer, r in zip(order, rows)],
                        hovertemplate="%{customdata[0]}<br>Cases: %{x:,}<br>Median reported annual pay: $%{customdata[1]:,.0f}<extra>%{fullData.name}</extra>")
     figure.update_layout(barmode="group", showlegend=len(result["scopes"]) > 1,
@@ -68,7 +70,8 @@ def wage_distribution(result: dict, full_range: bool = False) -> go.Figure:
         outliers = [r["wage"] for r in result["outliers"] if r["scope"] == scope]
         if outliers:
             figure.add_scatter(x=[label]*len(outliers), y=outliers, mode="markers",
-                               marker=dict(color=SERIES[index % 2], size=5, opacity=.5),
+                               marker=dict(color=SERIES[index % 2], size=5, opacity=.5,
+                                           symbol="circle" if index == 0 else "diamond"),
                                hovertemplate="Reported annual pay: $%{y:,.0f}<extra></extra>",
                                showlegend=False)
     figure.update_layout(showlegend=False)
@@ -96,7 +99,8 @@ def wage_levels(result: dict) -> go.Figure:
         counts.append([v["cases"] for v in row])
     figure = base_figure(195)
     figure.add_trace(go.Heatmap(x=list(WAGE_LEVELS), y=result["scopes"], z=z,
-                               customdata=counts, zmin=0, zmax=100, colorscale="Blues",
+                               customdata=counts, zmin=0, zmax=100,
+                               colorscale=[[0, "#F0F6F2"], [.35, "#A7D3C0"], [1, "#165C4A"]],
                                texttemplate="%{z:.0f}%", showscale=False,
                                hovertemplate="%{y}<br>Level %{x}<br>%{customdata:,} cases<br>%{z:.1f}% of this city's cases<extra></extra>"))
     figure.update_layout(margin=dict(l=15, r=15, t=10, b=30))
