@@ -1,12 +1,12 @@
 """Figure builders know no file paths, database connections, or callbacks."""
 
 import plotly.graph_objects as go
-from plotly.colors import get_colorscale, sample_colorscale
+from plotly.colors import sample_colorscale
 
 from h1b_explorer.domain import WAGE_LEVELS
+from h1b_explorer.visualization.palette import FOCUS_PALETTE, SERIES, VALUE_SCALE, rgb
 
-SERIES = ("#0072B2", "#D55E00")
-LEVEL_SCALE = get_colorscale("Plasma_r")
+LEVEL_SCALE = VALUE_SCALE
 
 
 def cell_text_color(percent):
@@ -25,7 +25,7 @@ def base_figure(height: int = 270) -> go.Figure:
                          legend=dict(orientation="h", y=1.15, x=0),
                          hoverlabel=dict(bgcolor="#183D33", font_color="white", bordercolor="#183D33"),
                          hovermode="closest", clickmode="event",
-                         uirevision="h1b-v1")
+                         uirevision="h1b-v1", meta=dict(palette=FOCUS_PALETTE))
     figure.update_xaxes(gridcolor="#E9EFEB", zeroline=False, title_font_size=12)
     figure.update_yaxes(gridcolor="#E9EFEB", zeroline=False, title_font_size=12)
     return figure
@@ -54,14 +54,16 @@ def employer_ranking(result: dict) -> go.Figure:
                        marker_pattern_fillmode="overlay", marker_pattern_fgcolor="#ffffff",
                        marker_pattern_solidity=.18,
                        customdata=[[employer, r["median_wage"]] for employer, r in zip(order, rows)],
-                       hoverinfo="none", meta=dict(kind="employer", scope=scope))
+                       hoverinfo="none", meta=dict(kind="employer", scope=scope,
+                                                   base_color=SERIES[index % 2]))
     figure.update_layout(barmode="group", showlegend=len(result["scopes"]) > 1,
                          legend=dict(y=1.03, yanchor="bottom", x=0, xanchor="left", font_size=12),
                          margin=dict(l=15, r=15, t=60 if len(result["scopes"]) > 1 else 30, b=35))
     figure.update_xaxes(title="Unique LCA cases", rangemode="tozero", tickformat="~s", nticks=3, tickangle=0)
     figure.update_yaxes(tickvals=order, ticktext=[e if len(e) < 20 else e[:18]+"…" for e in order],
                         automargin=True)
-    figure.update_layout(meta=dict(kind="employer", records=result["ranking"], scopes=result["scopes"]))
+    figure.update_layout(meta=dict(kind="employer", records=result["ranking"], scopes=result["scopes"],
+                                   palette=FOCUS_PALETTE))
     return figure
 
 
@@ -76,20 +78,23 @@ def wage_distribution(result: dict, full_range: bool = False) -> go.Figure:
             continue
         label = f"{scope}<br>n = {row['n']:,}"
         color = SERIES[index % 2]
-        rgb = [int(color[start:start + 2], 16) for start in (1, 3, 5)]
+        channels = rgb(color)
+        fill = f"rgba({channels[0]},{channels[1]},{channels[2]},0.65)"
         figure.add_trace(go.Box(name=scope, x=[label], q1=[row["q1"]], median=[row["median"]],
                                q3=[row["q3"]], lowerfence=[row["lower_fence"]],
                                upperfence=[row["upper_fence"]], boxpoints=False,
                                marker_color=color, line=dict(color=color, width=2.2),
-                               fillcolor=f"rgba({rgb[0]},{rgb[1]},{rgb[2]},0.65)", width=.42,
+                               fillcolor=fill, width=.42,
                                customdata=[[row["minimum"], row["maximum"]]],
-                               hoverinfo="none", meta=dict(kind="wage", scope=scope)))
+                               hoverinfo="none", meta=dict(kind="wage", scope=scope,
+                                                           base_color=color, base_fill=fill)))
         outliers = [r["wage"] for r in result["outliers"] if r["scope"] == scope]
         if outliers:
             figure.add_scatter(x=[label]*len(outliers), y=outliers, mode="markers",
                                marker=dict(color=color, size=5, opacity=.8,
                                            symbol="circle" if index == 0 else "diamond"),
-                               hoverinfo="none", meta=dict(kind="outlier", scope=scope),
+                               hoverinfo="none", meta=dict(kind="outlier", scope=scope,
+                                                           base_color=color, base_fill="rgba(0,0,0,0)"),
                                showlegend=False)
     figure.update_layout(showlegend=False)
     outlier_count = sum(row["outlier_count"] for row in result["boxes"])
@@ -98,7 +103,7 @@ def wage_distribution(result: dict, full_range: bool = False) -> go.Figure:
         high = max(row["upper_fence"] for row in result["boxes"])
         figure.update_yaxes(range=[max(0, low * .9), high * 1.15])
     figure.update_layout(meta=dict(kind="wage", records=result["boxes"], scopes=result["scopes"],
-                                  full_range=full_range, outlier_count=outlier_count))
+                                  full_range=full_range, outlier_count=outlier_count, palette=FOCUS_PALETTE))
     figure.update_layout(margin=dict(l=20, r=20, t=32, b=38))
     figure.update_yaxes(title="Annual wage lower bound (USD)", tickprefix="$", tickformat="~s")
     return figure
@@ -131,7 +136,8 @@ def wage_levels(result: dict) -> go.Figure:
                                xgap=2, ygap=2,
                                meta=dict(kind="level", scope=scope, level=level, base_scale=LEVEL_SCALE,
                                          base_text_color=text_color)))
-    figure.update_layout(meta=dict(kind="level", records=result["heat"], scopes=result["scopes"]))
+    figure.update_layout(meta=dict(kind="level", records=result["heat"], scopes=result["scopes"],
+                                   palette=FOCUS_PALETTE))
     figure.update_layout(margin=dict(l=15, r=15, t=10, b=30))
     figure.update_xaxes(title="LCA prevailing-wage level", side="bottom", showgrid=False,
                         categoryorder="array", categoryarray=list(WAGE_LEVELS))

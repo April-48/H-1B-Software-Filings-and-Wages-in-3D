@@ -2,7 +2,7 @@
 .js-plotly-plot .hoverlayer {display: none !important;}
 .level-color-legend {display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; margin: 6px 24px 4px; font-size: 12px; color: #334155;}
 .level-legend-title {padding-top: 1px;}
-.level-gradient {height: 12px; border-radius: 3px; border: 1px solid #475569;}
+.level-gradient {height: 12px; border-radius: 3px; border: 1px solid #475569; background: var(--quantity-gradient);}
 .level-legend-labels {display: flex; justify-content: space-between; margin-top: 3px; font-variant-numeric: tabular-nums;}
 .plot-detail-tools {display: flex; align-items: center; gap: 8px; margin: 0 18px 14px;}
 .plot-detail-tools label {font-size: 12px; color: var(--muted);}

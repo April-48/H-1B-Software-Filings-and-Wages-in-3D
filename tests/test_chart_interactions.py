@@ -42,3 +42,38 @@ def test_heatmap_percentage_text_retains_contrast_throughout_the_scale():
         foreground = 1 if cell_text_color(percentage) == "#ffffff" else 0
         contrast = (max(background, foreground) + .05) / (min(background, foreground) + .05)
         assert contrast >= 4.5
+
+
+def test_map_charts_and_legends_use_one_palette_with_consistent_city_order(repository):
+    from plotly.colors import sample_colorscale
+
+    from h1b_explorer.visualization.map import map_payload
+    from h1b_explorer.visualization.palette import (
+        CONTEXT,
+        FOCUS_PALETTE,
+        SERIES,
+        VALUE_SCALE,
+        css_variables,
+        rgb,
+    )
+
+    for cities in (('NY|ALPHA', 'WA|BETA'), ('WA|BETA', 'NY|ALPHA')):
+        result = ExplorerService(repository).explore('fy2026-q3', Filters(cities=cities))
+        bars, boxes, heat = (builder(result) for builder in (employer_ranking, wage_distribution, wage_levels))
+        payload = map_payload(result, cities, 10)
+        mapped = {row['city_id']: row for row in payload['cities']}
+        assert [mapped[city]['comparison_color'] for city in cities] == [rgb(color) for color in SERIES]
+        assert [trace.marker.color for trace in bars.data] == list(SERIES)
+        assert [trace.line.color for trace in boxes.data if trace.type == 'box'] == list(SERIES)
+        assert all(trace.meta['base_scale'] == VALUE_SCALE for trace in heat.data)
+        assert all(figure.layout.meta['palette'] == FOCUS_PALETTE for figure in (bars, boxes, heat))
+        for row in payload['cities']:
+            low, high = payload['color_low'], payload['color_high']
+            ratio = min(1, max(0, (row['median_wage'] - low) / (high - low))) if high > low else .5
+            expected = sample_colorscale(VALUE_SCALE, [ratio], colortype='tuple')[0]
+            assert row['color'] == [round(channel * 255) for channel in expected]
+        assert payload['context_color'][:3] == rgb(CONTEXT)
+    variables = css_variables()
+    assert variables['--series-one'] == SERIES[0]
+    assert variables['--series-two'] == SERIES[1]
+    assert all(color in variables['--quantity-gradient'] for _, color in VALUE_SCALE)

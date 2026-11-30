@@ -52,29 +52,33 @@
       outlier: meta.kind === "outlier" ? point.y : null};
   }
 
-  function focusPlan(data, focus) {
+  function focusPlan(data, focus, palette) {
     const indices = data.map((_, index) => index);
+    if (!indices.length) return {indices, update: {}};
     if (data[0]?.type === "bar") {
-      const opacity = data.map(trace => (trace.customdata || []).map(row =>
-        !focus || (focus.kind === "scope" ? trace.meta?.scope === focus.value : row[0] === focus.value) ? 1 : .2));
-      const width = data.map((trace, index) => opacity[index].map(alpha => focus && alpha === 1 ? 2.5 : 0));
-      return {indices, update: {"marker.opacity": opacity, "marker.line.width": width, "marker.line.color": "#0f172a"}};
+      const active = data.map(trace => (trace.customdata || []).map(row =>
+        !focus || (focus.kind === "scope" ? trace.meta?.scope === focus.value : row[0] === focus.value)));
+      const color = data.map((trace, index) => active[index].map(on => on ? trace.meta.base_color : palette.context));
+      const width = active.map(rows => rows.map(on => focus && on ? 2.5 : 0));
+      return {indices, update: {"marker.color": color, "marker.opacity": active.map(rows => rows.map(() => 1)),
+        "marker.line.width": width, "marker.line.color": palette.outline}};
     }
     if (data[0]?.type === "heatmap") {
       const colorscale = data.map(trace => {
         const base = trace.meta.base_scale;
         if (!focus || (trace.meta.scope === focus.value && trace.meta.level === focus.level)) return base;
-        return base.map(([stop]) => [stop, "#E5E7EB"]);
+        return base.map(([stop]) => [stop, palette.context]);
       });
       // Fade cell backgrounds while keeping every numerical label fully legible.
       const textColor = data.map(trace => !focus || (trace.meta.scope === focus.value && trace.meta.level === focus.level)
         ? (trace.meta.base_text_color || "#183d33") : "#183d33");
       return {indices, update: {colorscale, opacity: data.map(() => 1), "textfont.color": textColor}};
     }
-    const opacity = data.map(trace => !focus || (trace.meta?.scope === focus.value
-      && (focus.kind !== "level" || trace.meta?.level === focus.level)) ? 1 : .2);
-    const update = {opacity};
-    if (data.some(trace => trace.type === "box")) update["line.width"] = opacity.map(alpha => focus && alpha === 1 ? 3.5 : 2.2);
+    const active = data.map(trace => !focus || trace.meta?.scope === focus.value);
+    const colors = data.map((trace, index) => active[index] ? trace.meta.base_color : palette.context);
+    const update = {opacity: data.map(() => 1), "marker.color": colors, "line.color": colors,
+      fillcolor: data.map((trace, index) => active[index] ? trace.meta.base_fill : palette.context)};
+    if (data.some(trace => trace.type === "box")) update["line.width"] = active.map(on => focus && on ? 3.5 : 2.2);
     return {indices, update};
   }
 
@@ -256,7 +260,7 @@
         if (painting) {pending = true; return;}
         const focus = hovering || pinned;
         render(focus);
-        const plan = focusPlan(plot.data || [], focus);
+        const plan = focusPlan(plot.data || [], focus, meta.palette);
         if (!plan.indices.length) return;
         painting = true;
         try { await window.Plotly.restyle(plot, plan.update, plan.indices); }

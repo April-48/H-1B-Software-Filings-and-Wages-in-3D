@@ -11,9 +11,10 @@ const plain = value => Array.from(value);
 
 test('city emphasis preserves selected salary colors and restores all colors when cleared', () => {
   const city = {city_id: 'NY|NEW YORK', color: [44, 180, 95], cases: 5087};
-  assert.deepEqual(plain(cityColor(city, new Set())), [44, 180, 95, 255]);
-  assert.deepEqual(plain(cityColor(city, new Set(['NY|NEW YORK']))), [44, 180, 95, 255]);
-  assert.deepEqual(plain(cityColor(city, new Set(['WA|SEATTLE']))), [177, 190, 184, 65]);
+  const neutral = [200, 210, 220, 100];
+  assert.deepEqual(plain(cityColor(city, new Set(), neutral)), [44, 180, 95, 255]);
+  assert.deepEqual(plain(cityColor(city, new Set(['NY|NEW YORK']), neutral)), [44, 180, 95, 255]);
+  assert.deepEqual(plain(cityColor(city, new Set(['WA|SEATTLE']), neutral)), neutral);
   assert.equal(city.cases, 5087);
   assert.deepEqual(city.color, [44, 180, 95]);
 });

@@ -1,7 +1,7 @@
 from dash import dcc, html
 
 from h1b_explorer.data.repository import Repository
-from h1b_explorer.visualization.figures import LEVEL_SCALE
+from h1b_explorer.visualization.palette import css_variables
 
 GRAPH_CONFIG = {"displayModeBar": False, "responsive": True}
 
@@ -19,11 +19,10 @@ def chart_panel(title: str, subtitle: str, graph_id: str, caption: str):
                 className="wage-range-control")] if graph_id == "wage-chart" else []
     legend = [html.Div([
         html.Span("Share of cases", className="level-legend-title"),
-        html.Div([html.Div(className="level-gradient", style={"background": "linear-gradient(to right, "
-                       + ", ".join(f"{color} {stop * 100:g}%" for stop, color in LEVEL_SCALE) + ")"}),
+        html.Div([html.Div(className="level-gradient"),
                   html.Div([html.Span("0%"), html.Span("50%"), html.Span("100%")],
                            className="level-legend-labels")]),
-    ], className="level-color-legend", **{"aria-label": "Color scale: light yellow at 0%, dark purple at 100%."})] if graph_id == "level-chart" else []
+    ], className="level-color-legend", **{"aria-label": "Color scale: light blue at 0%, dark blue at 100%."})] if graph_id == "level-chart" else []
     return html.Section([
         html.Div([html.H3(title), html.Span(subtitle, className="panel-subtitle")],
                  className="panel-heading"),
@@ -185,4 +184,4 @@ def build_layout(repository: Repository, default_dataset: str):
         ], className="methodology-section"),
         html.Footer([html.Span("H-1B Software Filings and Wages in 3D"),
                      html.Span("Information Visualization · NYU Tandon")]),
-    ], className="app-shell")
+    ], className="app-shell", style=css_variables())

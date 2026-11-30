@@ -8,24 +8,28 @@ const context = {window: {}};
 vm.runInNewContext(source, context);
 const {focusPlan, pointFocus, placePopup} = context.window.h1bChartFocus;
 const plain = value => JSON.parse(JSON.stringify(value));
+const palette = {context: '#CBD5E1', outline: '#111827'};
 
 test('employer highlight preserves both city series and dims other employers without removing cases', () => {
-  const data = ['NY', 'WA'].map(scope => ({type: 'bar', meta: {kind: 'employer', scope},
+  const data = ['NY', 'WA'].map((scope, index) => ({type: 'bar', meta: {kind: 'employer', scope, base_color: ['blue', 'orange'][index]},
     customdata: [['A', 100], ['B', 200]], x: [10, 30]}));
   const before = JSON.stringify(data);
-  const plan = focusPlan(data, {kind: 'employer', value: 'B'});
-  assert.deepEqual(plain(plan.update['marker.opacity']), [[.2, 1], [.2, 1]]);
-  assert.deepEqual(plain(focusPlan(data, null).update['marker.opacity']), [[1, 1], [1, 1]]);
+  const plan = focusPlan(data, {kind: 'employer', value: 'B'}, palette);
+  assert.deepEqual(plain(plan.update['marker.color']), [[palette.context, 'blue'], [palette.context, 'orange']]);
+  assert.deepEqual(plain(focusPlan(data, null, palette).update['marker.color']), [['blue', 'blue'], ['orange', 'orange']]);
   assert.equal(JSON.stringify(data), before, 'no filtering, count changes or data mutation');
   assert.deepEqual(plain(pointFocus(data, {curveNumber: 1, pointNumber: 1})), {kind: 'employer', value: 'B'});
 });
 
 test('a wage selection highlights its box and outliers together; clearing restores all', () => {
-  const data = [{type: 'box', meta: {kind: 'wage', scope: 'NY'}},
-    {type: 'scatter', meta: {kind: 'outlier', scope: 'NY'}},
-    {type: 'box', meta: {kind: 'wage', scope: 'WA'}}];
-  assert.deepEqual(plain(focusPlan(data, {kind: 'scope', value: 'NY'}).update.opacity), [1, 1, .2]);
-  assert.deepEqual(plain(focusPlan(data, null).update.opacity), [1, 1, 1]);
+  const data = [{type: 'box', meta: {kind: 'wage', scope: 'NY', base_color: 'blue', base_fill: 'lightblue'}},
+    {type: 'scatter', meta: {kind: 'outlier', scope: 'NY', base_color: 'blue', base_fill: 'transparent'}},
+    {type: 'box', meta: {kind: 'wage', scope: 'WA', base_color: 'orange', base_fill: 'peachpuff'}}];
+  const focused = focusPlan(data, {kind: 'scope', value: 'NY'}, palette).update;
+  assert.deepEqual(plain(focused['line.color']), ['blue', 'blue', palette.context]);
+  assert.deepEqual(plain(focused.fillcolor), ['lightblue', 'transparent', palette.context]);
+  assert.deepEqual(plain(focusPlan(data, null, palette).update['line.color']), ['blue', 'blue', 'orange']);
+  assert.deepEqual(plain(focusPlan(data, null, palette).update.fillcolor), ['lightblue', 'transparent', 'peachpuff']);
   assert.equal(pointFocus(data, {curveNumber: 1, y: 350000}).outlier, 350000);
 });
 
@@ -33,13 +37,13 @@ test('heatmap focus lightens other cells, preserves percentage labels, and never
   const scale = [[0, '#F0F6F2'], [.35, '#A7D3C0'], [1, '#165C4A']];
   const data = ['I', 'II'].map(level => ({type: 'heatmap', z: [[50]],
     meta: {kind: 'level', scope: 'NY', level, base_scale: scale}}));
-  const plan = focusPlan(data, {kind: 'level', value: 'NY', level: 'II'});
+  const plan = focusPlan(data, {kind: 'level', value: 'NY', level: 'II'}, palette);
   assert.deepEqual(plain(plan.update.opacity), [1, 1], 'numbers stay fully opaque');
   assert.deepEqual(plain(plan.update.colorscale[1]), scale);
   assert.notDeepEqual(plain(plan.update.colorscale[0]), scale);
-  assert.ok(plan.update.colorscale[0].every(([, color]) => color === '#E5E7EB'), 'context becomes neutral gray rather than a similar tint');
+  assert.ok(plan.update.colorscale[0].every(([, color]) => color === palette.context), 'context uses the shared neutral');
   data[0].colorscale = plan.update.colorscale[0];
-  assert.deepEqual(plain(focusPlan(data, null).update.colorscale), [scale, scale]);
+  assert.deepEqual(plain(focusPlan(data, null, palette).update.colorscale), [scale, scale]);
   assert.deepEqual(data.map(trace => trace.z), [[[50]], [[50]]]);
 });
 

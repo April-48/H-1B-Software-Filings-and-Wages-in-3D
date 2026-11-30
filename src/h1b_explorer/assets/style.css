@@ -4,8 +4,6 @@
   --muted: #62766e;
   --blue: #127061;
   --orange: #b8673d;
-  --series-one: #0072b2;
-  --series-two: #d55e00;
   --line: #e0e9e3;
   --paper: #fff;
   --wash: #f5f8f5;
@@ -87,7 +85,7 @@ h3 {font-size: 15px; letter-spacing: -.02em; line-height: 1.4;}
 .city-map {height: 650px; position: relative; background: #f0f5f1; isolation: isolate;}
 .city-map canvas {outline: none;}
 .map-legend {padding: 20px 24px 16px; display: grid; grid-template-columns: 1fr 1.15fr; gap: 30px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); line-height: 1.7;}
-.salary-gradient {height: 14px; border-radius: 5px; background: linear-gradient(to right, #440154, #3b528b, #21918c, #5ec962, #fde725); margin: 10px 0 5px; border: 1px solid #334155;}
+.salary-gradient {height: 14px; border-radius: 5px; background: var(--quantity-gradient); margin: 10px 0 5px; border: 1px solid #334155;}
 .color-labels {display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; font-size: 12px;}
 .coverage-note {padding: 0 24px 18px; font-size: 12px; color: var(--muted); line-height: 1.7;}
 .city-detail {padding: 16px 24px; background: #f2f7f3; font-size: 13px; line-height: 1.7; border-top: 1px solid var(--line);}

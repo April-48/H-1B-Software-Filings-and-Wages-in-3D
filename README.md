@@ -28,7 +28,7 @@ The CLI is also available as `python -m h1b_explorer`. The server binds to `127.
 - Browse the map: column height encodes unique cases; color encodes city median reported annual pay. Hover for exact values, employers and small-sample flags.
 - **City detail** is searchable and starts with nothing selected. Selecting a city highlights it and opens its comparison; use × or **Clear cities** to remove all city selections and restore the overview. Use **Compare cities** to select up to two, or click map columns to toggle them. Other cities fade without changing their case counts or heights.
 - Compare the top 10 employers, wage boxplots and wage-level composition. Both cities share the same employer list and comparison axes.
-- City comparisons use saturated blue and vermilion consistently in bars, boxes and selection rings. The second employer series also has a white diagonal pattern; outliers use circles versus diamonds. Wage-level shares use a yellow-to-purple scale with a visible, fixed 0–100% legend and printed percentages. A focused cell retains its scale color while other cells become neutral gray; numeric labels stay fully opaque.
+- All four views share one palette from `visualization/palette.py`: blue and vermilion identify the first and second comparison cities; the map and heatmap share a light-to-dark blue scale for lower-to-higher values. Their legends retain separate units (USD and percent). The second employer series also has white diagonal hatching; outliers use circles versus diamonds. Highlighting keeps the selected colors and turns other marks the same neutral gray, preserving all values and fully opaque percentage labels. Clearing restores the original colors.
 - Hover a chart mark for a floating detail window; click to keep it open and pin the highlight. The window automatically chooses a free side of the selected bars, box or heatmap cell, stays inside the viewport and follows scrolling/resizing. Other marks become lighter while keeping all cases and the same axes. Choose **None · show all**, **Clear**, × in the window, or Escape to remove the highlight. Search an employer or use **Filter this employer** in a pinned window to explicitly filter the dashboard.
 - Enter optional minimum/maximum annual pay. The comparison label identifies pay-filtered distributions.
 - Drag directly to move the map. Switch to **Rotate**, or hold Shift while dragging, to rotate through 360° and tilt. Rotation (0–360°) and tilt (0–80°) sliders provide keyboard-accessible camera control.
@@ -69,6 +69,7 @@ src/h1b_explorer/
     repository.py         Parameterized DuckDB queries over Parquet
   services.py             Application boundary used by the UI
   visualization/
+    palette.py            Shared series colors, numeric scale and interaction colors
     figures.py            Pure Plotly figure builders
     insights.py           Scoped findings from the same case aggregates
     map.py                City-only map payload and stable encoding

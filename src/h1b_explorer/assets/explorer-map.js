@@ -34,8 +34,8 @@
   const integer = new Intl.NumberFormat("en-US");
   const heightReferenceMeters = 1000000;
 
-  function cityColor(city, active) {
-    return !active.size || active.has(city.city_id) ? [...city.color, 255] : [177, 190, 184, 65];
+  function cityColor(city, active, contextColor) {
+    return !active.size || active.has(city.city_id) ? [...city.color, 255] : [...contextColor];
   }
 
   function renderInspector() {
@@ -192,7 +192,7 @@
         const active = new Set(hoverCityId ? [hoverCityId] : selected.map(city => city.city_id));
         if (!hoverCityId && focusedCityId) active.add(focusedCityId);
         const key = [...active].join(";");
-        const color = city => cityColor(city, active);
+        const color = city => cityColor(city, active, payload.context_color);
         return [
           basemap.needsFallback() && new deck.GeoJsonLayer({id: "states", data: geography, pickable: false,
             filled: true, stroked: true, getFillColor: [226, 234, 242],
@@ -215,7 +215,7 @@
           new deck.ScatterplotLayer({id: "selected-cities", data: selected,
             getPosition: d => [d.longitude, d.latitude], filled: false, stroked: true,
             getRadius: geometry.selectionRadius, radiusMinPixels: 8, radiusMaxPixels: 24,
-            getLineColor: d => d.selection_index === 0 ? [0,114,178] : [213,94,0],
+            getLineColor: d => d.comparison_color,
             lineWidthMinPixels: 3.5, pickable: false})
         ];
       };
