@@ -199,7 +199,7 @@
             getLineColor: [182, 196, 210], lineWidthMinPixels: .7}),
           new deck.ScatterplotLayer({id: "city-footprints", data, pickable: true,
             getPosition: d => [d.longitude, d.latitude], getRadius: geometry.markerRadius,
-            radiusMinPixels: 1.7, getFillColor: color, opacity: .4,
+            radiusMinPixels: 1.7, getFillColor: color, opacity: .65,
             updateTriggers: {getFillColor: [key]}}),
           new deck.ColumnLayer({id: "city-filings", data, pickable: true,
             diskResolution: 24, radius: geometry.radius, extruded: true,
@@ -207,12 +207,16 @@
             getPosition: d => [d.longitude, d.latitude], getElevation: d => d.cases,
             elevationScale: geometry.elevationScale, getFillColor: color,
             updateTriggers: {getFillColor: [key]},
-            material: {ambient: .65, diffuse: .65, shininess: 8}}),
+            material: {ambient: .9, diffuse: .3, shininess: 8}}),
+          new deck.ScatterplotLayer({id: "selected-city-halos", data: selected,
+            getPosition: d => [d.longitude, d.latitude], filled: false, stroked: true,
+            getRadius: geometry.selectionRadius, radiusMinPixels: 8, radiusMaxPixels: 24,
+            getLineColor: [255, 255, 255], lineWidthMinPixels: 7, pickable: false}),
           new deck.ScatterplotLayer({id: "selected-cities", data: selected,
             getPosition: d => [d.longitude, d.latitude], filled: false, stroked: true,
             getRadius: geometry.selectionRadius, radiusMinPixels: 8, radiusMaxPixels: 24,
-            getLineColor: d => d.selection_index === 0 ? [18,112,97] : [184,103,61],
-            lineWidthMinPixels: 2.5, pickable: false})
+            getLineColor: d => d.selection_index === 0 ? [0,114,178] : [213,94,0],
+            lineWidthMinPixels: 3.5, pickable: false})
         ];
       };
       const props = {

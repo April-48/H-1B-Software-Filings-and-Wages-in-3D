@@ -26,3 +26,19 @@ def test_heatmap_cell_focus_retains_the_full_population_and_common_scale(reposit
     assert all(len(trace.x) == 5 and len(trace.y) == 2 for trace in figure.data)
     assert all(sum(value is not None for row in trace.z for value in row) == 1 for trace in figure.data)
     assert all(trace.zmin == 0 and trace.zmax == 100 for trace in figure.data)
+
+
+def test_heatmap_percentage_text_retains_contrast_throughout_the_scale():
+    from plotly.colors import sample_colorscale
+
+    from h1b_explorer.visualization.figures import LEVEL_SCALE, cell_text_color
+
+    def luminance(rgb):
+        linear = [c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in rgb]
+        return sum(c * weight for c, weight in zip(linear, (.2126, .7152, .0722), strict=True))
+
+    for percentage in range(101):
+        background = luminance(sample_colorscale(LEVEL_SCALE, [percentage / 100], colortype="tuple")[0])
+        foreground = 1 if cell_text_color(percentage) == "#ffffff" else 0
+        contrast = (max(background, foreground) + .05) / (min(background, foreground) + .05)
+        assert contrast >= 4.5

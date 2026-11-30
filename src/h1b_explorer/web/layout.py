@@ -1,6 +1,7 @@
 from dash import dcc, html
 
 from h1b_explorer.data.repository import Repository
+from h1b_explorer.visualization.figures import LEVEL_SCALE
 
 GRAPH_CONFIG = {"displayModeBar": False, "responsive": True}
 
@@ -16,10 +17,18 @@ def chart_panel(title: str, subtitle: str, graph_id: str, caption: str):
                 options=[{"label": "Focused wage range", "value": "focus"},
                          {"label": "Full range with extremes", "value": "full"}],
                 className="wage-range-control")] if graph_id == "wage-chart" else []
+    legend = [html.Div([
+        html.Span("Share of cases", className="level-legend-title"),
+        html.Div([html.Div(className="level-gradient", style={"background": "linear-gradient(to right, "
+                       + ", ".join(f"{color} {stop * 100:g}%" for stop, color in LEVEL_SCALE) + ")"}),
+                  html.Div([html.Span("0%"), html.Span("50%"), html.Span("100%")],
+                           className="level-legend-labels")]),
+    ], className="level-color-legend", **{"aria-label": "Color scale: light yellow at 0%, dark purple at 100%."})] if graph_id == "level-chart" else []
     return html.Section([
         html.Div([html.H3(title), html.Span(subtitle, className="panel-subtitle")],
                  className="panel-heading"),
         *controls,
+        *legend,
         dcc.Graph(id=graph_id, config=GRAPH_CONFIG, responsive=True,
                   style={"height": f"{heights[graph_id]}px"}),
         html.Div([

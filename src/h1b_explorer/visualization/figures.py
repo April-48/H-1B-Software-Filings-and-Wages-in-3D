@@ -1,12 +1,12 @@
 """Figure builders know no file paths, database connections, or callbacks."""
 
 import plotly.graph_objects as go
-from plotly.colors import sample_colorscale
+from plotly.colors import get_colorscale, sample_colorscale
 
 from h1b_explorer.domain import WAGE_LEVELS
 
-SERIES = ("#127061", "#B8673D")
-LEVEL_SCALE = [[0, "#F0F6F2"], [.35, "#A7D3C0"], [1, "#165C4A"]]
+SERIES = ("#0072B2", "#D55E00")
+LEVEL_SCALE = get_colorscale("Plasma_r")
 
 
 def cell_text_color(percent):
@@ -51,10 +51,13 @@ def employer_ranking(result: dict) -> go.Figure:
         figure.add_bar(x=[r["cases"] for r in rows], y=order, orientation="h", name=scope,
                        marker_color=SERIES[index % 2],
                        marker_pattern_shape="" if index == 0 else "/",
+                       marker_pattern_fillmode="overlay", marker_pattern_fgcolor="#ffffff",
+                       marker_pattern_solidity=.18,
                        customdata=[[employer, r["median_wage"]] for employer, r in zip(order, rows)],
                        hoverinfo="none", meta=dict(kind="employer", scope=scope))
     figure.update_layout(barmode="group", showlegend=len(result["scopes"]) > 1,
-                         margin=dict(l=15, r=15, t=30, b=35))
+                         legend=dict(y=1.03, yanchor="bottom", x=0, xanchor="left", font_size=12),
+                         margin=dict(l=15, r=15, t=60 if len(result["scopes"]) > 1 else 30, b=35))
     figure.update_xaxes(title="Unique LCA cases", rangemode="tozero", tickformat="~s", nticks=3, tickangle=0)
     figure.update_yaxes(tickvals=order, ticktext=[e if len(e) < 20 else e[:18]+"…" for e in order],
                         automargin=True)
@@ -72,16 +75,19 @@ def wage_distribution(result: dict, full_range: bool = False) -> go.Figure:
         if row is None:
             continue
         label = f"{scope}<br>n = {row['n']:,}"
+        color = SERIES[index % 2]
+        rgb = [int(color[start:start + 2], 16) for start in (1, 3, 5)]
         figure.add_trace(go.Box(name=scope, x=[label], q1=[row["q1"]], median=[row["median"]],
                                q3=[row["q3"]], lowerfence=[row["lower_fence"]],
                                upperfence=[row["upper_fence"]], boxpoints=False,
-                               marker_color=SERIES[index % 2], width=.42,
+                               marker_color=color, line=dict(color=color, width=2.2),
+                               fillcolor=f"rgba({rgb[0]},{rgb[1]},{rgb[2]},0.65)", width=.42,
                                customdata=[[row["minimum"], row["maximum"]]],
                                hoverinfo="none", meta=dict(kind="wage", scope=scope)))
         outliers = [r["wage"] for r in result["outliers"] if r["scope"] == scope]
         if outliers:
             figure.add_scatter(x=[label]*len(outliers), y=outliers, mode="markers",
-                               marker=dict(color=SERIES[index % 2], size=5, opacity=.5,
+                               marker=dict(color=color, size=5, opacity=.8,
                                            symbol="circle" if index == 0 else "diamond"),
                                hoverinfo="none", meta=dict(kind="outlier", scope=scope),
                                showlegend=False)

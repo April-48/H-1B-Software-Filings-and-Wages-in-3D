@@ -37,6 +37,7 @@ test('heatmap focus lightens other cells, preserves percentage labels, and never
   assert.deepEqual(plain(plan.update.opacity), [1, 1], 'numbers stay fully opaque');
   assert.deepEqual(plain(plan.update.colorscale[1]), scale);
   assert.notDeepEqual(plain(plan.update.colorscale[0]), scale);
+  assert.ok(plan.update.colorscale[0].every(([, color]) => color === '#E5E7EB'), 'context becomes neutral gray rather than a similar tint');
   data[0].colorscale = plan.update.colorscale[0];
   assert.deepEqual(plain(focusPlan(data, null).update.colorscale), [scale, scale]);
   assert.deepEqual(data.map(trace => trace.z), [[[50]], [[50]]]);

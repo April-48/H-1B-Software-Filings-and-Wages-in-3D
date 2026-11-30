@@ -18,6 +18,8 @@ The map uses a thin deck.gl browser adapter rather than an embedded pydeck HTML 
 
 `visualization/insights.py` derives descriptive findings from the same query aggregates as the charts. Geographic concentration uses located cases, employer concentration uses the current comparison's detail cases, and pay comparisons use case-level medians. Notes state their scopes and flag small samples; they do not infer causation or current vacancies. No additional data scan is required.
 
+Comparison series use blue and vermilion across bars, boxes, city summaries and map selection rings. The second bar series has white diagonal hatching over its solid color, and outliers use different symbols. Wage-level percentages use reversed Plasma with a fixed 0–100% domain and an explicit legend. Text switches between black and white to maintain at least 4.5:1 contrast across the scale; interaction fades other cell backgrounds to neutral gray without fading their labels. Map salary colors retain their original fixed Viridis domain; selection rings add a white halo to remain visible against street details.
+
 The style URL is a runtime setting (`H1B_MAP_STYLE_URL`). No credentials, source refresh, bulk prefetch or offline tile archive are introduced. Automated browser checks use offline mode; online detail is verified in a visible browser. City points are explicitly distinguished from exact worksite addresses.
 
 ## Data flow
