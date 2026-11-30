@@ -1,10 +1,19 @@
 """Figure builders know no file paths, database connections, or callbacks."""
 
 import plotly.graph_objects as go
+from plotly.colors import sample_colorscale
 
 from h1b_explorer.domain import WAGE_LEVELS
 
 SERIES = ("#127061", "#B8673D")
+LEVEL_SCALE = [[0, "#F0F6F2"], [.35, "#A7D3C0"], [1, "#165C4A"]]
+
+
+def cell_text_color(percent):
+    rgb = sample_colorscale(LEVEL_SCALE, [percent / 100], colortype="tuple")[0]
+    linear = [channel / 12.92 if channel <= .04045 else ((channel + .055) / 1.055) ** 2.4 for channel in rgb]
+    luminance = sum(channel * weight for channel, weight in zip(linear, (.2126, .7152, .0722), strict=True))
+    return "#ffffff" if luminance < .179 else "#000000"
 
 
 def base_figure(height: int = 270) -> go.Figure:
@@ -15,6 +24,7 @@ def base_figure(height: int = 270) -> go.Figure:
                          paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
                          legend=dict(orientation="h", y=1.15, x=0),
                          hoverlabel=dict(bgcolor="#183D33", font_color="white", bordercolor="#183D33"),
+                         hovermode="closest", clickmode="event",
                          uirevision="h1b-v1")
     figure.update_xaxes(gridcolor="#E9EFEB", zeroline=False, title_font_size=12)
     figure.update_yaxes(gridcolor="#E9EFEB", zeroline=False, title_font_size=12)
@@ -42,12 +52,13 @@ def employer_ranking(result: dict) -> go.Figure:
                        marker_color=SERIES[index % 2],
                        marker_pattern_shape="" if index == 0 else "/",
                        customdata=[[employer, r["median_wage"]] for employer, r in zip(order, rows)],
-                       hovertemplate="%{customdata[0]}<br>Cases: %{x:,}<br>Median reported annual pay: $%{customdata[1]:,.0f}<extra>%{fullData.name}</extra>")
+                       hoverinfo="none", meta=dict(kind="employer", scope=scope))
     figure.update_layout(barmode="group", showlegend=len(result["scopes"]) > 1,
                          margin=dict(l=15, r=15, t=30, b=35))
-    figure.update_xaxes(title="Unique LCA cases", rangemode="tozero", tickformat=",")
-    figure.update_yaxes(tickvals=order, ticktext=[e if len(e) < 26 else e[:24]+"…" for e in order],
+    figure.update_xaxes(title="Unique LCA cases", rangemode="tozero", tickformat="~s", nticks=3, tickangle=0)
+    figure.update_yaxes(tickvals=order, ticktext=[e if len(e) < 20 else e[:18]+"…" for e in order],
                         automargin=True)
+    figure.update_layout(meta=dict(kind="employer", records=result["ranking"], scopes=result["scopes"]))
     return figure
 
 
@@ -61,18 +72,18 @@ def wage_distribution(result: dict, full_range: bool = False) -> go.Figure:
         if row is None:
             continue
         label = f"{scope}<br>n = {row['n']:,}"
-        figure.add_trace(go.Box(name=label, x=[label], q1=[row["q1"]], median=[row["median"]],
+        figure.add_trace(go.Box(name=scope, x=[label], q1=[row["q1"]], median=[row["median"]],
                                q3=[row["q3"]], lowerfence=[row["lower_fence"]],
                                upperfence=[row["upper_fence"]], boxpoints=False,
                                marker_color=SERIES[index % 2], width=.42,
                                customdata=[[row["minimum"], row["maximum"]]],
-                               hovertemplate="Q1: $%{q1:,.0f}<br>Median: $%{median:,.0f}<br>Q3: $%{q3:,.0f}<extra>%{fullData.name}</extra>"))
+                               hoverinfo="none", meta=dict(kind="wage", scope=scope)))
         outliers = [r["wage"] for r in result["outliers"] if r["scope"] == scope]
         if outliers:
             figure.add_scatter(x=[label]*len(outliers), y=outliers, mode="markers",
                                marker=dict(color=SERIES[index % 2], size=5, opacity=.5,
                                            symbol="circle" if index == 0 else "diamond"),
-                               hovertemplate="Reported annual pay: $%{y:,.0f}<extra></extra>",
+                               hoverinfo="none", meta=dict(kind="outlier", scope=scope),
                                showlegend=False)
     figure.update_layout(showlegend=False)
     outlier_count = sum(row["outlier_count"] for row in result["boxes"])
@@ -80,9 +91,8 @@ def wage_distribution(result: dict, full_range: bool = False) -> go.Figure:
         low = min(row["lower_fence"] for row in result["boxes"])
         high = max(row["upper_fence"] for row in result["boxes"])
         figure.update_yaxes(range=[max(0, low * .9), high * 1.15])
-    figure.add_annotation(text=f"{'Full' if full_range else 'Focused'} range · {outlier_count:,} outlier cases in the full sample",
-                          x=0, y=1.05, xref="paper", yref="paper", showarrow=False,
-                          xanchor="left", font=dict(size=11, color="#52667C"))
+    figure.update_layout(meta=dict(kind="wage", records=result["boxes"], scopes=result["scopes"],
+                                  full_range=full_range, outlier_count=outlier_count))
     figure.update_layout(margin=dict(l=20, r=20, t=32, b=38))
     figure.update_yaxes(title="Annual wage lower bound (USD)", tickprefix="$", tickformat="~s")
     return figure
@@ -98,12 +108,27 @@ def wage_levels(result: dict) -> go.Figure:
         z.append([v["percent"] for v in row])
         counts.append([v["cases"] for v in row])
     figure = base_figure(195)
-    figure.add_trace(go.Heatmap(x=list(WAGE_LEVELS), y=result["scopes"], z=z,
-                               customdata=counts, zmin=0, zmax=100,
-                               colorscale=[[0, "#F0F6F2"], [.35, "#A7D3C0"], [1, "#165C4A"]],
-                               texttemplate="%{z:.0f}%", showscale=False,
-                               hovertemplate="%{y}<br>Level %{x}<br>%{customdata:,} cases<br>%{z:.1f}% of this city's cases<extra></extra>"))
+    for row_index, scope in enumerate(result["scopes"]):
+        for column_index, level in enumerate(WAGE_LEVELS):
+            cell_z = [[None for _ in WAGE_LEVELS] for _ in result["scopes"]]
+            cell_counts = [[None for _ in WAGE_LEVELS] for _ in result["scopes"]]
+            cell_text = [["" for _ in WAGE_LEVELS] for _ in result["scopes"]]
+            cell_z[row_index][column_index] = z[row_index][column_index]
+            cell_counts[row_index][column_index] = counts[row_index][column_index]
+            cell_text[row_index][column_index] = f"{z[row_index][column_index]:.0f}%"
+            text_color = cell_text_color(z[row_index][column_index])
+            figure.add_trace(go.Heatmap(x=list(WAGE_LEVELS), y=result["scopes"], z=cell_z,
+                               customdata=cell_counts, text=cell_text, zmin=0, zmax=100,
+                               colorscale=LEVEL_SCALE,
+                               texttemplate="%{text}", showscale=False, hoverinfo="none", hoverongaps=False,
+                               textfont=dict(color=text_color),
+                               xgap=2, ygap=2,
+                               meta=dict(kind="level", scope=scope, level=level, base_scale=LEVEL_SCALE,
+                                         base_text_color=text_color)))
+    figure.update_layout(meta=dict(kind="level", records=result["heat"], scopes=result["scopes"]))
     figure.update_layout(margin=dict(l=15, r=15, t=10, b=30))
-    figure.update_xaxes(title="LCA prevailing-wage level", side="bottom", showgrid=False)
-    figure.update_yaxes(autorange="reversed", showgrid=False, automargin=True)
+    figure.update_xaxes(title="LCA prevailing-wage level", side="bottom", showgrid=False,
+                        categoryorder="array", categoryarray=list(WAGE_LEVELS))
+    figure.update_yaxes(autorange="reversed", showgrid=False, automargin=True,
+                        categoryorder="array", categoryarray=result["scopes"])
     return figure

@@ -11,6 +11,32 @@ def test_app_factory_health_and_layout(repository):
     assert client.get("/assets/basemap.js").status_code == 200
     assert client.get("/assets/map-surface.js").status_code == 200
     assert client.get("/assets/map-surface.css").status_code == 200
+    assert client.get("/assets/chart-interactions.js").status_code == 200
+    assert client.get("/assets/chart-interactions.css").status_code == 200
+
+
+def test_city_search_starts_empty_and_can_be_cleared(repository):
+    app = create_app(repository.settings)
+
+    def props_for(tree, component_id):
+        if isinstance(tree, dict):
+            props = tree.get("props", {})
+            if props.get("id") == component_id:
+                return props
+            return props_for(props.get("children", []), component_id)
+        if isinstance(tree, list):
+            return next((result for item in tree if (result := props_for(item, component_id))), None)
+        return None
+
+    layout = app.server.test_client().get("/_dash-layout").json
+    city = props_for(layout, "map-focus-city")
+    assert city["value"] is None
+    assert city["searchable"] and city["clearable"]
+    assert props_for(layout, "map-city-detail")["disabled"]
+
+
+def test_local_map_engine_assets_are_served(repository):
+    client = create_app(repository.settings).server.test_client()
     assert client.get("/assets/vendor/deck.gl-9.1.14.min.js").status_code == 200
     assert client.get("/assets/vendor/maplibre-gl-4.7.1.min.js").status_code == 200
     assert client.get("/assets/vendor/maplibre-gl-4.7.1.css").status_code == 200

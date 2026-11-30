@@ -1,7 +1,6 @@
 import logging
 
 from dash import Input, Output, State, ctx, html, no_update
-from dash.exceptions import PreventUpdate
 
 from h1b_explorer.domain import Filters, toggle_city
 from h1b_explorer.services import ExplorerService
@@ -59,34 +58,32 @@ def register_callbacks(app, service: ExplorerService):
         return repository.employers(dataset, search, selected)
 
     @app.callback(Output("selection", "data"), Output("selected-cities", "value"),
-                  Output("selection-message", "children"), Input("selected-cities", "value"),
+                  Output("selection-message", "children"), Output("map-focus-city", "value"),
+                  Input("selected-cities", "value"), Input("map-focus-city", "value"),
                   Input("map-click", "data"), Input("reset", "n_clicks"),
                   Input("dataset", "value"), State("selection", "data"))
-    def select_cities(dropdown, click, _reset, _dataset, previous):
+    def select_cities(dropdown, focused, click, _reset, _dataset, previous):
         trigger = ctx.triggered_id
         if trigger in ("reset", "dataset", None):
-            return [], [], ""
+            return [], [], "", None
+        if trigger == "map-focus-city":
+            values = [focused] if focused else []
+            return values, values, "", focused
         if trigger == "map-click" and click and click.get("city_id"):
             values, message = toggle_city(previous, click["city_id"])
-            return values, values, message
+            focused = click["city_id"] if click["city_id"] in values else (values[-1] if values else None)
+            return values, values, message, focused
         if len(dropdown or []) > 2:
-            return previous or [], previous or [], "Choose up to two cities. Remove a city first."
-        return dropdown or [], dropdown or [], ""
+            return previous or [], previous or [], "Choose up to two cities. Remove a city first.", no_update
+        values = dropdown or []
+        return values, values, "", values[-1] if values else None
 
     @app.callback(Output("employer", "value"), Output("wage-min", "value"),
                   Output("wage-max", "value"), Output("camera", "value"),
                   Output("height-scale", "value"), Output("map-opacity", "value"),
                   Output("wage-range", "value"),
-                  Input("reset", "n_clicks"), Input("dataset", "value"),
-                  Input("employer-chart", "clickData"), prevent_initial_call=True)
-    def change_controls(_reset, _dataset, click):
-        if ctx.triggered_id == "employer-chart":
-            if not click or not click.get("points"):
-                raise PreventUpdate
-            custom = click["points"][0].get("customdata")
-            if not custom:
-                raise PreventUpdate
-            return custom[0], *([no_update] * 6)
+                  Input("reset", "n_clicks"), Input("dataset", "value"), prevent_initial_call=True)
+    def change_controls(_reset, _dataset):
         return None, None, None, "us", 1, 1, "focus"
 
     @app.callback(Output("metrics", "children"), Output("employer-chart", "figure"),
@@ -141,8 +138,9 @@ def register_callbacks(app, service: ExplorerService):
             return (*([no_update] * 9), "The data could not be loaded. Check the server log and processed snapshot.", no_update)
 
     app.clientside_callback(
-        """function(payload, camera, height, opacity, reset) {
-            return window.h1bMap.update(payload, camera, height, opacity, reset);
+        """function(payload, camera, height, opacity, reset, focused, streetClicks) {
+            const trigger = window.dash_clientside.callback_context.triggered.map(item => item.prop_id).join('|');
+            return window.h1bMap.update(payload, camera, height, opacity, reset, focused, trigger);
         }""", Output("map-sink", "children"), Input("map-data", "data"),
         Input("camera", "value"), Input("height-scale", "value"), Input("map-opacity", "value"),
-        Input("reset", "n_clicks"))
+        Input("reset", "n_clicks"), Input("map-focus-city", "value"), Input("map-city-detail", "n_clicks"))

@@ -22,6 +22,15 @@ def chart_panel(title: str, subtitle: str, graph_id: str, caption: str):
         *controls,
         dcc.Graph(id=graph_id, config=GRAPH_CONFIG, responsive=True,
                   style={"height": f"{heights[graph_id]}px"}),
+        html.Div([
+            html.Div([
+                html.Label("Highlight", htmlFor=f"{graph_id}-focus"),
+                html.Select(id=f"{graph_id}-focus", **{"aria-label": f"Highlight in {title}"}),
+                html.Button("Clear", id=f"{graph_id}-clear", type="button"),
+            ], className="plot-detail-tools"),
+            html.Div("Hover to preview; click to keep the selection.", id=f"{graph_id}-detail",
+                     className="plot-detail-content", role="status"),
+        ], className="plot-detail-dock"),
         html.P(caption, className="chart-caption"),
     ], className="panel chart-panel")
 
@@ -90,7 +99,16 @@ def build_layout(repository: Repository, default_dataset: str):
                                         html.P("Height shows cases. Color shows median reported annual pay.")]),
                               html.Span("Interactive 3D map", className="map-badge")],
                              className="panel-heading map-heading"),
-                    html.Div(id="map-city-shortcuts", className="map-city-shortcuts"),
+                    html.Div([
+                        html.Div([
+                            html.Label("City detail", htmlFor="map-focus-city"),
+                            dcc.Dropdown(id="map-focus-city", options=[], value=None,
+                                         searchable=True, clearable=True,
+                                         placeholder="Search a city · none selected"),
+                            html.Button("3D street view", id="map-city-detail", n_clicks=0,
+                                        disabled=True, type="button"),
+                        ], className="camera-detail"),
+                    ], id="map-city-shortcuts", className="map-city-shortcuts"),
                     html.Details([
                         html.Summary("Map settings"),
                     html.Div([
@@ -112,10 +130,11 @@ def build_layout(repository: Repository, default_dataset: str):
                              **{"data-style-url": repository.settings.map_style_url}),
                     ], id="map-settings", className="map-settings"),
                     html.Div([
+                        html.Div(id="map-overlay-controls", className="map-overlay-controls",
+                                 role="group", **{"aria-label": "Map toolbar"}),
                         html.Div(id="city-map", className="city-map", role="region",
                                  **{"aria-label": "Interactive 3D US city map. Drag to move; Shift-drag to rotate."}),
-                        html.Div(id="map-overlay-controls", className="map-overlay-controls",
-                                 role="group", **{"aria-label": "On-map controls"}),
+                        html.Div(id="map-inspector", className="map-inspector", role="status"),
                     ], id="map-stage", className="map-stage"),
                     html.P("Use 3D street view to see a city's column and surrounding roads together. City points are representative locations, not exact worksite addresses.",
                            className="map-detail-note"),
@@ -130,7 +149,7 @@ def build_layout(repository: Repository, default_dataset: str):
                 html.Div([
                     html.Div(id="comparison-label", className="comparison-label", role="status"),
                     chart_panel("Employers by filing volume", "Top 10 · unique cases", "employer-chart",
-                                "Cities share one employer list and count axis. Solid / hatched bars distinguish the two cities. Click a bar to filter an employer."),
+                                "Hover to preview; click to highlight an employer. Other bars stay visible and fade. Use the detail panel to filter explicitly."),
                     chart_panel("Reported annual pay", "Distribution · USD/year", "wage-chart",
                                 "Boxes use all cases. Focus uses a shared whisker-based axis; full range includes extremes. Up to 200 outlier dots per group. Extreme reported values can reflect filing errors."),
                     chart_panel("LCA wage-level composition", "Share within each group", "level-chart",

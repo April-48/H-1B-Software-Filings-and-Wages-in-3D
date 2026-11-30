@@ -28,10 +28,48 @@
   let sequence = 0;
   let currentCities = [];
   let focusedCityId = null;
-  let previousSelectedCity = null;
+  let hoverCityId = null;
+  const cityLabels = new Map();
   const usd = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0});
   const integer = new Intl.NumberFormat("en-US");
   const heightReferenceMeters = 1000000;
+
+  function cityColor(city, active) {
+    return !active.size || active.has(city.city_id) ? [...city.color, 255] : [177, 190, 184, 65];
+  }
+
+  function renderInspector() {
+    const host = document.getElementById("map-inspector");
+    if (!host) return;
+    const hovered = currentCities.find(city => city.city_id === hoverCityId);
+    const rows = hovered ? [hovered] : currentCities.filter(city => city.selected);
+    const header = document.createElement("div");
+    header.className = "map-inspector-heading";
+    const title = document.createElement("strong");
+    title.textContent = hovered ? "Preview · click to select" : rows.length ? "Selected cities" : "Nothing selected";
+    const clear = document.createElement("button");
+    clear.type = "button";
+    clear.textContent = "Clear cities";
+    clear.id = "map-clear-cities";
+    clear.disabled = !focusedCityId && !currentCities.some(city => city.selected);
+    clear.addEventListener("click", () => window.dash_clientside.set_props("selected-cities", {value: []}));
+    header.append(title, clear);
+    const body = document.createElement("div");
+    body.className = "map-inspector-values";
+    for (const city of rows) {
+      const row = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = city.city_label;
+      const values = document.createElement("span");
+      values.textContent = `${integer.format(city.cases)} cases · ${usd.format(city.median_wage)} median pay · ${integer.format(city.employers)} employers${city.small_sample ? " · Small sample (n < 10)" : ""}`;
+      row.append(name, values);
+      body.appendChild(row);
+    }
+    if (!rows.length) body.textContent = focusedCityId
+      ? "This city has no mapped cases under the current filters. Comparison charts retain any unlocated records."
+      : "Hover a column for details, or search a city above. Click a column to keep it selected.";
+    host.replaceChildren(header, body);
+  }
 
   function widthForZoom(width) {
     return Math.max(width - (width < 500 ? 80 : 0), 200);
@@ -69,14 +107,6 @@
       },
       onZoom(change) { setView({zoom: currentView.zoom + change}); },
       onAngle(key, value) { setView({[key]: value}); },
-      onCityChange(cityId) { focusedCityId = cityId; },
-      onFocus(cityId) {
-        const city = currentCities.find(item => item.city_id === cityId);
-        if (!city) return;
-        focusedCityId = cityId;
-        setView({longitude: city.longitude, latitude: city.latitude, zoom: 14,
-          pitch: 55, bearing: 0});
-      },
       onTilt() { setView({pitch: 55}); },
       onReset() {
         dragMode = "pan";
@@ -84,7 +114,7 @@
         setView(defaultView(previousCamera, container));
       }
     };
-    cameraControls = window.h1bCameraControls.mount(host, handlers, document.getElementById("map-city-shortcuts"));
+    cameraControls = window.h1bCameraControls.mount(host, handlers);
     surfaceControls = window.h1bMapSurface.mount(document.getElementById("map-stage"), handlers);
   }
 
@@ -124,7 +154,7 @@
     message.textContent = "The 3D map needs WebGL2. You can still select cities above and use all comparison charts.";
   }
 
-  async function update(payload, camera, height, opacity, reset) {
+  async function update(payload, camera, height, opacity, reset, focused, trigger = "") {
     if (!payload) return "";
     const request = ++sequence;
     const container = document.getElementById("city-map");
@@ -136,9 +166,21 @@
       const selected = data.filter(city => city.selected);
       const citiesChanged = currentCities !== data;
       currentCities = data;
-      if (selected[0]?.city_id && selected[0].city_id !== previousSelectedCity) focusedCityId = selected[0].city_id;
-      if (!data.some(city => city.city_id === focusedCityId)) focusedCityId = data[0]?.city_id || null;
-      previousSelectedCity = selected[0]?.city_id;
+      const previousFocus = focusedCityId;
+      focusedCityId = focused || null;
+      if (previousFocus !== focusedCityId) hoverCityId = null;
+      if (!data.some(city => city.city_id === hoverCityId)) hoverCityId = null;
+      if (citiesChanged) {
+        data.forEach(city => cityLabels.set(city.city_id, city.city_label));
+        const options = [...data].sort((a, b) => a.city_label.localeCompare(b.city_label))
+          .map(city => ({label: `${city.city_label} · ${integer.format(city.cases)} cases`, value: city.city_id}));
+        if (focusedCityId && !data.some(city => city.city_id === focusedCityId)) {
+          options.push({label: cityLabels.get(focusedCityId) || focusedCityId, value: focusedCityId});
+        }
+        window.dash_clientside.set_props("map-focus-city", {options});
+      }
+      const focusCity = data.find(city => city.city_id === focusedCityId);
+      window.dash_clientside.set_props("map-city-detail", {disabled: !focusCity});
       const baseElevationScale = (heightReferenceMeters / Math.max(payload.max_cases, 1)) * (height || 1);
       if (!basemap) {
         basemap = window.h1bBasemap.mount(document.getElementById("map-basemap-controls"), () => {
@@ -147,51 +189,43 @@
       }
       buildLayers = () => {
         const geometry = window.h1bBasemap.geometry(currentView, baseElevationScale);
-        const viewport = new deck.WebMercatorViewport({...currentView,
-          width: container.clientWidth, height: container.clientHeight});
-        const visible = currentView.zoom < 8 ? data.slice(0, 2) : data.filter(city => {
-          const [x, y] = viewport.project([city.longitude, city.latitude]);
-          return x > 20 && x < viewport.width - 20 && y > 30 && y < viewport.height - 20;
-        }).slice(0, 4);
-        const focus = data.filter(city => city.city_id === focusedCityId);
-        const labels = Array.from(new Map([...selected, ...focus, ...visible]
-          .map(city => [city.city_id, city])).values());
+        const active = new Set(hoverCityId ? [hoverCityId] : selected.map(city => city.city_id));
+        if (!hoverCityId && focusedCityId) active.add(focusedCityId);
+        const key = [...active].join(";");
+        const color = city => cityColor(city, active);
         return [
           basemap.needsFallback() && new deck.GeoJsonLayer({id: "states", data: geography, pickable: false,
             filled: true, stroked: true, getFillColor: [226, 234, 242],
             getLineColor: [182, 196, 210], lineWidthMinPixels: .7}),
           new deck.ScatterplotLayer({id: "city-footprints", data, pickable: true,
             getPosition: d => [d.longitude, d.latitude], getRadius: geometry.markerRadius,
-            radiusMinPixels: 1.7, getFillColor: d => d.color, opacity: .4}),
+            radiusMinPixels: 1.7, getFillColor: color, opacity: .4,
+            updateTriggers: {getFillColor: [key]}}),
           new deck.ColumnLayer({id: "city-filings", data, pickable: true,
             diskResolution: 24, radius: geometry.radius, extruded: true,
             opacity: opacity || 1, flatShading: true,
             getPosition: d => [d.longitude, d.latitude], getElevation: d => d.cases,
-            elevationScale: geometry.elevationScale, getFillColor: d => d.color,
+            elevationScale: geometry.elevationScale, getFillColor: color,
+            updateTriggers: {getFillColor: [key]},
             material: {ambient: .65, diffuse: .65, shininess: 8}}),
           new deck.ScatterplotLayer({id: "selected-cities", data: selected,
             getPosition: d => [d.longitude, d.latitude], filled: false, stroked: true,
             getRadius: geometry.selectionRadius, radiusMinPixels: 8, radiusMaxPixels: 24,
             getLineColor: d => d.selection_index === 0 ? [18,112,97] : [184,103,61],
-            lineWidthMinPixels: 2.5, pickable: false}),
-          new deck.TextLayer({id: "city-count-labels", data: labels, pickable: false,
-            getPosition: d => [d.longitude, d.latitude, d.cases * geometry.elevationScale],
-            getText: d => `${d.city_label}\n${integer.format(d.cases)} cases`,
-            getSize: 14, fontFamily: "Arial", fontWeight: 600, outlineWidth: 2,
-            outlineColor: [255, 255, 255, 255], fontSettings: {sdf: true},
-            getColor: [24, 61, 51], getTextAnchor: "middle", getAlignmentBaseline: "bottom",
-            getPixelOffset: [0, -8], billboard: true, background: true,
-            backgroundPadding: [5, 3], getBackgroundColor: [255, 255, 255, 235],
-            updateTriggers: {getPosition: [geometry.elevationScale]}})
+            lineWidthMinPixels: 2.5, pickable: false})
         ];
       };
       const props = {
         controller: controllerOptions(),
         onViewStateChange: ({viewState}) => setView(viewState),
-        getTooltip: ({object}) => object && object.city_id ? {
-          text: `${object.city_label}\n${integer.format(object.cases)} unique LCA cases\n${usd.format(object.median_wage)} median annual pay\n${integer.format(object.employers)} employers${object.small_sample ? "\nSmall sample: n < 10" : ""}\nClick to toggle comparison`,
-          style: {backgroundColor: "#183D33", color: "#FFFFFF", fontSize: "14px", lineHeight: "1.6", padding: "12px 15px", borderRadius: "10px", maxWidth: "300px"}
-        } : null,
+        getTooltip: null,
+        onHover: ({object}) => {
+          const next = object?.city_id || null;
+          if (next === hoverCityId) return;
+          hoverCityId = next;
+          instance.setProps({layers: buildLayers()});
+          renderInspector();
+        },
         onClick: ({object}) => {
           if (object && object.city_id && window.dash_clientside) {
             window.dash_clientside.set_props("map-click", {data: {city_id: object.city_id, event_id: Date.now()}});
@@ -204,6 +238,11 @@
         currentView = defaultView(camera, container);
         if (previousDataset !== payload.dataset_id || previousReset !== reset) dragMode = "pan";
         props.controller = controllerOptions();
+      }
+      if (previousFocus && !focusedCityId && trigger.includes("map-focus-city.value")) currentView = defaultView(camera, container);
+      if (trigger.includes("map-city-detail.n_clicks") && focusCity) {
+        currentView = {...currentView, longitude: focusCity.longitude, latitude: focusCity.latitude,
+          zoom: 14, pitch: 55, bearing: 0};
       }
       props.viewState = currentView;
       props.layers = buildLayers();
@@ -222,9 +261,9 @@
       previousDataset = payload.dataset_id;
       previousReset = reset;
       mountNavigation(container);
-      if (citiesChanged) cameraControls.setCities(data, focusedCityId);
       cameraControls.setState(currentView, dragMode);
       surfaceControls.setState(currentView, dragMode);
+      renderInspector();
       if (!resizeObserver) {
         previousWidth = container.clientWidth;
         previousHeight = container.clientHeight;
@@ -247,7 +286,7 @@
       return "Map unavailable";
     }
   }
-  window.h1bMap = {update};
+  window.h1bMap = {update, cityColor};
   window.addEventListener("beforeunload", () => {
     if (resizeObserver) resizeObserver.disconnect();
     if (surfaceControls) surfaceControls.destroy();

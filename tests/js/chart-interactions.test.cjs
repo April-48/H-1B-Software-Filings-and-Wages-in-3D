@@ -1,0 +1,43 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+const source = fs.readFileSync(path.join(__dirname, '../../src/h1b_explorer/assets/chart-interactions.js'), 'utf8');
+const context = {window: {}};
+vm.runInNewContext(source, context);
+const {focusPlan, pointFocus} = context.window.h1bChartFocus;
+const plain = value => JSON.parse(JSON.stringify(value));
+
+test('employer highlight preserves both city series and dims other employers without removing cases', () => {
+  const data = ['NY', 'WA'].map(scope => ({type: 'bar', meta: {kind: 'employer', scope},
+    customdata: [['A', 100], ['B', 200]], x: [10, 30]}));
+  const before = JSON.stringify(data);
+  const plan = focusPlan(data, {kind: 'employer', value: 'B'});
+  assert.deepEqual(plain(plan.update['marker.opacity']), [[.2, 1], [.2, 1]]);
+  assert.deepEqual(plain(focusPlan(data, null).update['marker.opacity']), [[1, 1], [1, 1]]);
+  assert.equal(JSON.stringify(data), before, 'no filtering, count changes or data mutation');
+  assert.deepEqual(plain(pointFocus(data, {curveNumber: 1, pointNumber: 1})), {kind: 'employer', value: 'B'});
+});
+
+test('a wage selection highlights its box and outliers together; clearing restores all', () => {
+  const data = [{type: 'box', meta: {kind: 'wage', scope: 'NY'}},
+    {type: 'scatter', meta: {kind: 'outlier', scope: 'NY'}},
+    {type: 'box', meta: {kind: 'wage', scope: 'WA'}}];
+  assert.deepEqual(plain(focusPlan(data, {kind: 'scope', value: 'NY'}).update.opacity), [1, 1, .2]);
+  assert.deepEqual(plain(focusPlan(data, null).update.opacity), [1, 1, 1]);
+  assert.equal(pointFocus(data, {curveNumber: 1, y: 350000}).outlier, 350000);
+});
+
+test('heatmap focus lightens other cells, preserves percentage labels, and never compounds fading', () => {
+  const scale = [[0, '#F0F6F2'], [.35, '#A7D3C0'], [1, '#165C4A']];
+  const data = ['I', 'II'].map(level => ({type: 'heatmap', z: [[50]],
+    meta: {kind: 'level', scope: 'NY', level, base_scale: scale}}));
+  const plan = focusPlan(data, {kind: 'level', value: 'NY', level: 'II'});
+  assert.deepEqual(plain(plan.update.opacity), [1, 1], 'numbers stay fully opaque');
+  assert.deepEqual(plain(plan.update.colorscale[1]), scale);
+  assert.notDeepEqual(plain(plan.update.colorscale[0]), scale);
+  data[0].colorscale = plan.update.colorscale[0];
+  assert.deepEqual(plain(focusPlan(data, null).update.colorscale), [scale, scale]);
+  assert.deepEqual(data.map(trace => trace.z), [[[50]], [[50]]]);
+});

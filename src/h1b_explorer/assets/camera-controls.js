@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  function mount(container, handlers, detailHost) {
+  function mount(container, handlers) {
     container.replaceChildren();
     const toolbar = document.createElement("div");
     toolbar.className = "camera-toolbar";
@@ -45,20 +45,6 @@
     zoomIn.addEventListener("click", () => handlers.onZoom(1));
     zoom.append(zoomOut, zoomValue, zoomIn);
     toolbar.append(modes, zoom, reset);
-    const detail = document.createElement("div");
-    detail.className = "camera-detail";
-    const cityLabel = document.createElement("label");
-    cityLabel.htmlFor = "map-focus-city";
-    cityLabel.textContent = "City detail";
-    const citySelect = document.createElement("select");
-    citySelect.id = "map-focus-city";
-    citySelect.addEventListener("change", () => handlers.onCityChange(citySelect.value));
-    const streetView = document.createElement("button");
-    streetView.type = "button";
-    streetView.id = "map-city-detail";
-    streetView.textContent = "3D street view";
-    streetView.addEventListener("click", () => handlers.onFocus(citySelect.value));
-    detail.append(cityLabel, citySelect, streetView);
     const ranges = document.createElement("div");
     ranges.className = "camera-ranges";
     const controls = {};
@@ -97,22 +83,8 @@
     hint.id = "map-navigation-hint";
     hint.className = "camera-hint";
     container.append(toolbar, ranges, hint);
-    (detailHost || container).appendChild(detail);
 
     return {
-      setCities(cities, focusedId) {
-        const options = [...cities].sort((a, b) => a.city_label.localeCompare(b.city_label))
-          .map(city => {
-            const option = document.createElement("option");
-            option.value = city.city_id;
-            option.textContent = `${city.city_label} · ${city.cases.toLocaleString("en-US")} cases`;
-            return option;
-          });
-        citySelect.replaceChildren(...options);
-        citySelect.value = focusedId || cities[0]?.city_id || "";
-        streetView.disabled = cities.length === 0;
-        citySelect.disabled = cities.length === 0;
-      },
       setState(view, mode) {
         zoomValue.textContent = `Zoom ${view.zoom.toFixed(1)}`;
         zoomOut.disabled = view.zoom <= 1;

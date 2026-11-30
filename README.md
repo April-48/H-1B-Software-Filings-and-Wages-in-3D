@@ -26,14 +26,14 @@ The CLI is also available as `python -m h1b_explorer`. The server binds to `127.
 - Open **Filter & compare** to search employers, compare cities or set an annual pay range. **Map settings** contains camera presets, height, opacity and detailed camera controls. City focus, fullscreen and on-map navigation stay immediately accessible.
 - **Read the current view** describes mapped-city concentration, the listed employers' share and either the interquartile pay interval or the difference between two city medians. These notes recompute from the filtered aggregates, label their populations and flag small samples.
 - Browse the map: column height encodes unique cases; color encodes city median reported annual pay. Hover for exact values, employers and small-sample flags.
-- Click one or two cities, or use the searchable city selector. Click a selected city again to remove it.
+- **City detail** is searchable and starts with nothing selected. Selecting a city highlights it and opens its comparison; use × or **Clear cities** to remove all city selections and restore the overview. Use **Compare cities** to select up to two, or click map columns to toggle them. Other cities fade without changing their case counts or heights.
 - Compare the top 10 employers, wage boxplots and wage-level composition. Both cities share the same employer list and comparison axes.
-- Search an employer or click a ranking bar to filter the whole dashboard.
+- Hover a chart mark to preview it; click to pin the highlight. Other marks become lighter while keeping all cases and the same axes. Choose **None · show all**, **Clear**, or Escape to remove the highlight. Search an employer or use **Filter this employer** in a pinned detail panel to explicitly filter the dashboard.
 - Enter optional minimum/maximum annual pay. The comparison label identifies pay-filtered distributions.
 - Drag directly to move the map. Switch to **Rotate**, or hold Shift while dragging, to rotate through 360° and tilt. Rotation (0–360°) and tilt (0–80°) sliders provide keyboard-accessible camera control.
-- Click **Fullscreen** in the map's upper-right corner to expand it. **Exit fullscreen** or Escape returns to the dashboard. Supporting browsers use native screen fullscreen; embedded browsers fall back to filling their preview window. The current location, city selection and filters are preserved.
+- Click **Fullscreen** in the map toolbar to expand it. **Exit fullscreen** or Escape returns to the dashboard. Supporting browsers use native screen fullscreen; embedded browsers fall back to filling their preview window. The current location, city selection and filters are preserved.
 - Scroll or use the map's persistent **+ / −** buttons to zoom up to street level, including in fullscreen. **Move / Rotate** switches the drag behavior, and **3D** restores a 55° tilt. Roads and street labels redraw as vectors; labels stay facing the screen at a 3D tilt.
-- Use camera presets and the 0.3×–3× column-height control. Height stays linear in cases; the baseline is fixed across filters. Column display width and height adapt to camera zoom so close-up views remain readable. Major and selected cities show case labels above their columns.
+- Use camera presets and the 0.3×–3× column-height control. Height stays linear in cases; the baseline is fixed across filters. Column display width and height adapt to camera zoom so close-up views remain readable. City names, exact case counts and pay are shown in a reserved detail band below the map, keeping labels off the columns and streets.
 - Reset view restores the current geographic preset without clearing data filters. Reset returns the entire explorer to its national overview.
 
 Topline metrics and the map reflect employer/pay filters. City selection changes the comparison charts and selected-city summaries, preserving map context. The map's salary domain and case-count ratios stay fixed within each dataset, including after employer/pay filters. Zoom and the column-height control adjust display size, not case counts. Choose a city in **City detail** and press **3D street view** to center its representative point at street zoom with 55° tilt. Street-level columns keep a readable 15-map-pixel diameter and a common linear count scale; the largest baseline column is 150 map pixels tall before perspective. Labels give exact case counts. The local renderers use at least 2× pixel resolution. City columns use representative city points; street detail does not turn them into exact worksite addresses.
@@ -52,7 +52,7 @@ LCA counts are not visa approvals, individual workers or currently available job
 
 N/A wage levels remain in percentage denominators. City/state names use exact Census matches after the explicit aliases in `config/city_aliases.csv`; unmatched or ambiguous places remain in totals and comparison charts but are omitted from the map. The unmatched-place list is shipped with each snapshot. Small samples (`n < 10`) are flagged rather than removed. Employer normalization changes capitalization/whitespace only; related legal entities are not automatically combined.
 
-Map colors saturate at the baseline city-median 5th and 95th percentiles. Exact salaries are always available on hover. Boxplot statistics use every matching case; outlier dots are bounded to the 100 lowest and 100 highest outliers per group. The focused axis uses the shared whisker range; switch to Full range to inspect extreme values. Extrema are retained, and no valid high wages are removed from the cohort. Extreme disclosed wages can reflect source errors.
+Map colors saturate at the baseline city-median 5th and 95th percentiles. Exact salaries are available in the fixed detail panels on hover or selection; no tooltip covers the plot. The map toolbar and inspector also occupy reserved rows outside the WebGL canvas. Boxplot statistics use every matching case; outlier dots are bounded to the 100 lowest and 100 highest outliers per group. The focused axis uses the shared whisker range; switch to Full range to inspect extreme values. Extrema are retained, and no valid high wages are removed from the cohort. Extreme disclosed wages can reflect source errors.
 
 ## Project structure
 
@@ -78,6 +78,7 @@ src/h1b_explorer/
   assets/
     basemap.js            Vector streets, offline fallback and adaptive column sizing
     camera-controls.js    Local rotation, tilt, zoom and drag controls
+    chart-interactions.js Local highlighting and fixed chart detail panels
     explorer-map.js       deck.gl adapter and map-to-Dash events
     map-surface.js        On-map tools, fullscreen lifecycle and keyboard access
     style.css             Responsive page styles

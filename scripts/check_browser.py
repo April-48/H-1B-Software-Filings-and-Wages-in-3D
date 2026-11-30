@@ -38,7 +38,10 @@ def run():
         expect(page.locator("#map-overlay-pan")).to_have_attribute("aria-pressed", "true")
         expect(page.locator("#map-pitch")).to_have_value("60")
         # City focus preserves 3D tilt and leaves case filters alone, including at street zoom.
-        page.locator("#map-focus-city").select_option(label="New York, NY · 5,087 cases")
+        expect(page.locator("#map-focus-city")).to_contain_text("none selected")
+        page.locator("#map-focus-city").click()
+        page.get_by_role("searchbox").fill("New York")
+        page.get_by_role("option", name="New York, NY · 5,087 cases", exact=True).click()
         page.locator("#map-city-detail").click()
         expect(page.locator("#map-pitch")).to_have_value("55")
         expect(page.locator("#map-zoom-value")).to_have_text("Zoom 14.0")
@@ -50,7 +53,8 @@ def run():
         # Fullscreen retains the renderer, controls and filters, including in embeds.
         page.locator("#map-fullscreen").click()
         expect(page.locator("#map-fullscreen")).to_have_attribute("aria-expanded", "true")
-        page.wait_for_function("document.getElementById('city-map').clientHeight >= innerHeight - 1")
+        page.wait_for_function("document.getElementById('map-stage').clientHeight >= innerHeight - 1")
+        assert page.locator("#map-overlay-controls").bounding_box()["y"] < page.locator("#city-map").bounding_box()["y"]
         before_zoom = float(page.locator("#map-zoom-value").inner_text().split()[1])
         page.locator("#map-overlay-zoom-out").click()
         expect(page.locator("#map-zoom-value")).to_have_text(f"Zoom {before_zoom - 1:.1f}")
@@ -59,6 +63,9 @@ def run():
         expect(page.locator("#metrics")).to_contain_text("111,508")
         page.locator("#map-fullscreen").press("Escape")
         expect(page.locator("#map-fullscreen")).to_have_attribute("aria-expanded", "false")
+        page.locator("#map-focus-city .dash-dropdown-clear").click()
+        expect(page.locator("#map-focus-city")).to_contain_text("none selected")
+        expect(page.locator("#comparison-label")).to_contain_text("United States")
         page.locator("#map-reset-view").click()
 
         # Native sliders expose the complete rotation and tilt ranges to the keyboard.
@@ -127,17 +134,20 @@ def run():
             return {x:r.x+p[0],y:r.y+p[1]};
         }""")
         page.mouse.move(point["x"], point["y"])
-        expect(page.locator(".deck-tooltip")).to_contain_text("Seattle, WA")
+        expect(page.locator("#map-inspector")).to_contain_text("Seattle, WA")
         page.mouse.click(point["x"], point["y"])
         expect(page.locator("#comparison-label")).to_contain_text("Seattle, WA")
         page.locator("#reset").click()
         expect(page.locator("#comparison-label")).to_contain_text("United States")
 
-        # A real bar click must filter the employer, not only highlight a mark.
+        # Pinning preserves context; only the separate explicit action filters cases.
         bar = page.locator("#employer-chart .barlayer .point path").first
         bar.scroll_into_view_if_needed()
         bounds = bar.bounding_box()
         page.mouse.click(bounds["x"] + bounds["width"] / 2, bounds["y"] + bounds["height"] / 2)
+        expect(page.locator("#employer-chart-detail")).to_have_attribute("data-pinned", "true")
+        expect(page.locator("#employer")).to_contain_text("All employers")
+        page.get_by_role("button", name="Filter this employer", exact=True).click()
         expect(page.locator("#employer")).not_to_contain_text("All employers")
         expect(page.locator("#metrics")).not_to_contain_text("111,508")
         page.locator("#reset").click()
