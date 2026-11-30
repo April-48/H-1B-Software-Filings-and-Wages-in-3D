@@ -28,7 +28,7 @@ The CLI is also available as `python -m h1b_explorer`. The server binds to `127.
 - Browse the map: column height encodes unique cases; color encodes city median reported annual pay. Hover for exact values, employers and small-sample flags.
 - **City detail** is searchable and starts with nothing selected. Selecting a city highlights it and opens its comparison; use × or **Clear cities** to remove all city selections and restore the overview. Use **Compare cities** to select up to two, or click map columns to toggle them. Other cities fade without changing their case counts or heights.
 - Compare the top 10 employers, wage boxplots and wage-level composition. Both cities share the same employer list and comparison axes.
-- Hover a chart mark to preview it; click to pin the highlight. Other marks become lighter while keeping all cases and the same axes. Choose **None · show all**, **Clear**, or Escape to remove the highlight. Search an employer or use **Filter this employer** in a pinned detail panel to explicitly filter the dashboard.
+- Hover a chart mark for a floating detail window; click to keep it open and pin the highlight. The window automatically chooses a free side of the selected bars, box or heatmap cell, stays inside the viewport and follows scrolling/resizing. Other marks become lighter while keeping all cases and the same axes. Choose **None · show all**, **Clear**, × in the window, or Escape to remove the highlight. Search an employer or use **Filter this employer** in a pinned window to explicitly filter the dashboard.
 - Enter optional minimum/maximum annual pay. The comparison label identifies pay-filtered distributions.
 - Drag directly to move the map. Switch to **Rotate**, or hold Shift while dragging, to rotate through 360° and tilt. Rotation (0–360°) and tilt (0–80°) sliders provide keyboard-accessible camera control.
 - Click **Fullscreen** in the map toolbar to expand it. **Exit fullscreen** or Escape returns to the dashboard. Supporting browsers use native screen fullscreen; embedded browsers fall back to filling their preview window. The current location, city selection and filters are preserved.
@@ -52,7 +52,7 @@ LCA counts are not visa approvals, individual workers or currently available job
 
 N/A wage levels remain in percentage denominators. City/state names use exact Census matches after the explicit aliases in `config/city_aliases.csv`; unmatched or ambiguous places remain in totals and comparison charts but are omitted from the map. The unmatched-place list is shipped with each snapshot. Small samples (`n < 10`) are flagged rather than removed. Employer normalization changes capitalization/whitespace only; related legal entities are not automatically combined.
 
-Map colors saturate at the baseline city-median 5th and 95th percentiles. Exact salaries are available in the fixed detail panels on hover or selection; no tooltip covers the plot. The map toolbar and inspector also occupy reserved rows outside the WebGL canvas. Boxplot statistics use every matching case; outlier dots are bounded to the 100 lowest and 100 highest outliers per group. The focused axis uses the shared whisker range; switch to Full range to inspect extreme values. Extrema are retained, and no valid high wages are removed from the cohort. Extreme disclosed wages can reflect source errors.
+Map colors saturate at the baseline city-median 5th and 95th percentiles. Chart details use one floating window in place of Plotly's multiple labels. Its placement protects the selected marks, while other data remain visible in a lighter color. The map toolbar and inspector occupy reserved rows outside the WebGL canvas. Boxplot statistics use every matching case; outlier dots are bounded to the 100 lowest and 100 highest outliers per group. The focused axis uses the shared whisker range; switch to Full range to inspect extreme values. Extrema are retained, and no valid high wages are removed from the cohort. Extreme disclosed wages can reflect source errors.
 
 ## Project structure
 
@@ -78,7 +78,7 @@ src/h1b_explorer/
   assets/
     basemap.js            Vector streets, offline fallback and adaptive column sizing
     camera-controls.js    Local rotation, tilt, zoom and drag controls
-    chart-interactions.js Local highlighting and fixed chart detail panels
+    chart-interactions.js Local highlighting and collision-aware floating details
     explorer-map.js       deck.gl adapter and map-to-Dash events
     map-surface.js        On-map tools, fullscreen lifecycle and keyboard access
     style.css             Responsive page styles

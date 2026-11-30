@@ -1,16 +1,20 @@
-/* Details occupy their own document space, never a floating layer over data. */
+/* One collision-aware floating card replaces Plotly's overlapping labels. */
 .js-plotly-plot .hoverlayer {display: none !important;}
-.plot-detail-dock {margin: 0 18px 18px; border: 1px solid var(--line); border-radius: 10px; background: #f8fbf9; overflow: hidden;}
-.plot-detail-tools {display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line);}
+.plot-detail-tools {display: flex; align-items: center; gap: 8px; margin: 0 18px 14px;}
 .plot-detail-tools label {font-size: 12px; color: var(--muted);}
 .plot-detail-tools select {min-width: 0; flex: 1; width: 100%; border: 1px solid #d7e2da; border-radius: 6px; background: white; color: var(--ink); padding: 7px; font-size: 13px;}
 .plot-detail-tools button, .plot-filter-action {border: 1px solid #cadbd0; border-radius: 6px; background: white; padding: 7px 10px; color: var(--blue); font-size: 13px;}
 .plot-detail-tools button:disabled {opacity: .4; cursor: default;}
-.plot-detail-content {padding: 13px 14px; min-height: 96px; overflow-wrap: anywhere;}
+.plot-detail-popup {position: fixed; z-index: 1200; box-sizing: border-box; width: 300px; max-height: 380px; overflow: auto; overscroll-behavior: contain; background: #fff; color: var(--ink); border: 1px solid #a8c6b9; border-radius: 12px; box-shadow: 0 8px 32px #183d3333; scrollbar-width: thin;}
+.plot-detail-popup[hidden] {display: none !important;}
+.plot-popup-heading {position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 7px 12px; background: #edf5f0; border-bottom: 1px solid var(--line); font-size: 11px; font-weight: 600; color: var(--blue);}
+.plot-popup-heading button {width: 28px; height: 28px; border: 0; border-radius: 5px; padding: 0; background: transparent; color: var(--ink); font-size: 23px; line-height: 1;}
+.plot-popup-heading button:hover {background: #dcebe2;}
+.plot-detail-content {padding: 11px 14px 14px; overflow-wrap: anywhere;}
 .plot-detail-state {font-size: 11px; color: var(--muted); margin-bottom: 6px;}
-.plot-detail-title {display: block; font-size: 14px; line-height: 1.5; margin-bottom: 10px;}
+.plot-detail-title {display: block; font-size: 14px; line-height: 1.4; margin-bottom: 8px;}
 .plot-detail-content>p:not(.plot-detail-state) {font-size: 13px; line-height: 1.7; color: var(--muted);}
-.plot-detail-metrics {display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 16px; margin: 10px 0;}
+.plot-detail-metrics {display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 14px; margin: 10px 0;}
 .plot-detail-metrics div {min-width: 0;}
 .plot-detail-metrics dt {font-size: 11px; color: var(--muted); margin-bottom: 4px;}
 .plot-detail-metrics dd {font-size: 15px; font-weight: 600; color: var(--ink); margin: 0; font-variant-numeric: tabular-nums;}

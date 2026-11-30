@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../../src/h1b_explorer/assets/chart-interactions.js'), 'utf8');
 const context = {window: {}};
 vm.runInNewContext(source, context);
-const {focusPlan, pointFocus} = context.window.h1bChartFocus;
+const {focusPlan, pointFocus, placePopup} = context.window.h1bChartFocus;
 const plain = value => JSON.parse(JSON.stringify(value));
 
 test('employer highlight preserves both city series and dims other employers without removing cases', () => {
@@ -40,4 +40,29 @@ test('heatmap focus lightens other cells, preserves percentage labels, and never
   data[0].colorscale = plan.update.colorscale[0];
   assert.deepEqual(plain(focusPlan(data, null).update.colorscale), [scale, scale]);
   assert.deepEqual(data.map(trace => trace.z), [[[50]], [[50]]]);
+});
+
+test('floating details fit the viewport and never cover selected bars, boxes or edge cells', () => {
+  const cases = [
+    {viewport: {width: 1440, height: 900}, marks: [{left: 850, right: 1100, top: 300, bottom: 325}]},
+    {viewport: {width: 385, height: 777}, marks: [{left: 200, right: 347, top: 250, bottom: 268}]},
+    {viewport: {width: 385, height: 777}, marks: [{left: 100, right: 315, top: 200, bottom: 450}]},
+    {viewport: {width: 385, height: 777}, marks: [{left: 25, right: 350, top: 650, bottom: 705}]},
+    {viewport: {width: 385, height: 777}, marks: [{left: 210, right: 300, top: 30, bottom: 80},
+      {left: 210, right: 330, top: 82, bottom: 100}]},
+  ];
+  for (const {viewport, marks} of cases) {
+    const card = placePopup(marks, viewport, {width: 300, height: 350});
+    assert.ok(card && card.width >= 200 && card.height >= 140, 'readable card, scrollable when necessary');
+    assert.ok(card.x >= 8 && card.y >= 8);
+    assert.ok(card.x + card.width <= viewport.width - 8);
+    assert.ok(card.y + card.height <= viewport.height - 8);
+    for (const mark of marks) assert.ok(card.x >= mark.right + 12 || card.x + card.width <= mark.left - 12
+      || card.y >= mark.bottom + 12 || card.y + card.height <= mark.top - 12, 'selected mark has a clear gap');
+  }
+});
+
+test('a pinned popup disappears when its selected marks scroll out of view', () => {
+  assert.equal(placePopup([{left: 100, right: 250, top: -200, bottom: -10}],
+    {width: 385, height: 777}, {width: 300, height: 200}), null);
 });

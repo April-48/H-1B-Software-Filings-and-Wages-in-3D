@@ -23,14 +23,18 @@ def chart_panel(title: str, subtitle: str, graph_id: str, caption: str):
         dcc.Graph(id=graph_id, config=GRAPH_CONFIG, responsive=True,
                   style={"height": f"{heights[graph_id]}px"}),
         html.Div([
-            html.Div([
-                html.Label("Highlight", htmlFor=f"{graph_id}-focus"),
-                html.Select(id=f"{graph_id}-focus", **{"aria-label": f"Highlight in {title}"}),
-                html.Button("Clear", id=f"{graph_id}-clear", type="button"),
-            ], className="plot-detail-tools"),
-            html.Div("Hover to preview; click to keep the selection.", id=f"{graph_id}-detail",
-                     className="plot-detail-content", role="status"),
-        ], className="plot-detail-dock"),
+            html.Label("Highlight", htmlFor=f"{graph_id}-focus"),
+            html.Select(id=f"{graph_id}-focus", **{"aria-label": f"Highlight in {title}"}),
+            html.Button("Clear", id=f"{graph_id}-clear", type="button"),
+        ], className="plot-detail-tools"),
+        html.Div([
+            html.Div([html.Span("Details"),
+                      html.Button("×", id=f"{graph_id}-close", type="button",
+                                  **{"aria-label": f"Close {title} details"})],
+                     className="plot-popup-heading"),
+            html.Div(id=f"{graph_id}-detail", className="plot-detail-content", role="status"),
+        ], id=f"{graph_id}-popup", className="plot-detail-popup", hidden=True,
+            role="dialog", **{"aria-label": f"{title} details"}),
         html.P(caption, className="chart-caption"),
     ], className="panel chart-panel")
 
@@ -149,7 +153,7 @@ def build_layout(repository: Repository, default_dataset: str):
                 html.Div([
                     html.Div(id="comparison-label", className="comparison-label", role="status"),
                     chart_panel("Employers by filing volume", "Top 10 · unique cases", "employer-chart",
-                                "Hover to preview; click to highlight an employer. Other bars stay visible and fade. Use the detail panel to filter explicitly."),
+                                "Hover for details; click to keep the floating window and highlight. Other bars fade. The window avoids the selected bars."),
                     chart_panel("Reported annual pay", "Distribution · USD/year", "wage-chart",
                                 "Boxes use all cases. Focus uses a shared whisker-based axis; full range includes extremes. Up to 200 outlier dots per group. Extreme reported values can reflect filing errors."),
                     chart_panel("LCA wage-level composition", "Share within each group", "level-chart",
