@@ -27,6 +27,7 @@
   let previousHeight = 0;
   let sequence = 0;
   let currentCities = [];
+  let currentComparison = {rows: []};
   let focusedCityId = null;
   let hoverCityId = null;
   const cityLabels = new Map();
@@ -42,18 +43,38 @@
     const host = document.getElementById("map-inspector");
     if (!host) return;
     const hovered = currentCities.find(city => city.city_id === hoverCityId);
+    const comparisonRows = currentComparison.rows || [];
+    host.dataset.comparing = String(Boolean(comparisonRows.length));
     const rows = hovered ? [hovered] : currentCities.filter(city => city.selected);
     const header = document.createElement("div");
     header.className = "map-inspector-heading";
     const title = document.createElement("strong");
-    title.textContent = hovered ? "Preview · click to select" : rows.length ? "Selected cities" : "Nothing selected";
+    title.textContent = comparisonRows.length ? "2D city comparison" : hovered ? "Preview · click to select" : "Nothing selected";
     const clear = document.createElement("button");
     clear.type = "button";
     clear.textContent = "Clear cities";
     clear.id = "map-clear-cities";
     clear.disabled = !focusedCityId && !currentCities.some(city => city.selected);
     clear.addEventListener("click", () => window.dash_clientside.set_props("selected-cities", {value: []}));
-    header.append(title, clear);
+    const actions = document.createElement("div");
+    actions.className = "map-inspector-actions";
+    if (comparisonRows.length) {
+      const download = document.createElement("a");
+      download.textContent = "CSV";
+      download.download = "h1b-city-comparison.csv";
+      download.setAttribute("aria-label", "Download selected city counts and median pay as CSV");
+      const csvCell = value => {
+        let text = String(value ?? "");
+        if (/^[=+@\-\t\r]/.test(text)) text = "'" + text;
+        return '"' + text.replace(/"/g, '""') + '"';
+      };
+      const table = [["City", "Cases", "Median annual wage lower bound (USD)", "Map coverage"],
+        ...comparisonRows.map(row => [row.label, row.cases, row.median_wage, row.mapped ? "Mapped" : "Unlocated"])];
+      download.href = "data:text/csv;charset=utf-8," + encodeURIComponent("\uFEFF" + table.map(row => row.map(csvCell).join(",")).join("\r\n"));
+      actions.append(download);
+    }
+    actions.append(clear);
+    header.append(title, actions);
     const body = document.createElement("div");
     body.className = "map-inspector-values";
     for (const city of rows) {
@@ -67,8 +88,50 @@
     }
     if (!rows.length) body.textContent = focusedCityId
       ? "This city has no mapped cases under the current filters. Comparison charts retain any unlocated records."
-      : "Hover a column for details, or search a city above. Click a column to keep it selected.";
-    host.replaceChildren(header, body);
+      : "Search or click two cities to compare their exact counts on a shared 2D baseline. Hover a column for pay and employer details.";
+    if (comparisonRows.length) {
+      const chart = document.createElement("div");
+      chart.className = "city-count-chart";
+      chart.setAttribute("role", "group");
+      chart.setAttribute("aria-label", "City filing counts on a shared zero baseline. Values remain unchanged when the map rotates.");
+      for (const [index, city] of comparisonRows.entries()) {
+        const row = document.createElement("div");
+        row.className = "city-count-row";
+        row.dataset.cityId = city.city_id;
+        const label = document.createElement("div");
+        label.className = "city-count-label";
+        const name = document.createElement("strong");
+        name.textContent = city.label + (city.cases && !city.mapped ? " · unlocated" : "");
+        name.style.color = city.color;
+        const count = document.createElement("span");
+        count.textContent = `${integer.format(city.cases)} cases${city.small_sample ? " · n<10" : ""}`;
+        label.append(name, count);
+        const track = document.createElement("div");
+        track.className = "city-count-track";
+        track.setAttribute("aria-hidden", "true");
+        const fill = document.createElement("div");
+        fill.className = "city-count-fill" + (index === 1 ? " city-count-pattern" : "");
+        fill.style.width = `${100 * city.cases / (currentComparison.axis_max || 1)}%`;
+        fill.style.backgroundColor = city.color;
+        track.append(fill);
+        row.append(label, track);
+        chart.append(row);
+      }
+      const axis = document.createElement("div");
+      axis.className = "city-count-axis";
+      const zero = document.createElement("span");
+      zero.textContent = "0";
+      const maximum = document.createElement("span");
+      maximum.textContent = `${integer.format(currentComparison.axis_max)} cases`;
+      axis.append(zero, maximum);
+      const summary = document.createElement("p");
+      summary.className = "city-count-summary";
+      summary.textContent = currentComparison.summary;
+      const note = document.createElement("p");
+      note.className = "city-count-note";
+      note.textContent = "Shared zero baseline · current employer/pay filters";
+      host.replaceChildren(header, chart, axis, summary, note, ...(hovered ? [body] : []));
+    } else host.replaceChildren(header, body);
   }
 
   function widthForZoom(width) {
@@ -166,6 +229,7 @@
       const selected = data.filter(city => city.selected);
       const citiesChanged = currentCities !== data;
       currentCities = data;
+      currentComparison = payload.comparison || {rows: []};
       const previousFocus = focusedCityId;
       focusedCityId = focused || null;
       if (previousFocus !== focusedCityId) hoverCityId = null;

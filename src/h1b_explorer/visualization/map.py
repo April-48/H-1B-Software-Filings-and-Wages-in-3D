@@ -2,6 +2,7 @@
 
 from plotly.colors import sample_colorscale
 
+from h1b_explorer.visualization.city_comparison import city_count_comparison
 from h1b_explorer.visualization.palette import CONTEXT, SERIES, VALUE_SCALE, rgb
 
 
@@ -20,4 +21,5 @@ def map_payload(result: dict, selected: tuple[str, ...], small_sample_n: int) ->
                      "small_sample": city["cases"] < small_sample_n})
     return {"cities": rows, "color_low": low, "color_high": high,
             "dataset_id": result["manifest"]["dataset_id"],
-            "max_cases": result["baseline_max_cases"] or 1, "context_color": [*rgb(CONTEXT), 100]}
+            "max_cases": result["baseline_max_cases"] or 1, "context_color": [*rgb(CONTEXT), 100],
+            "comparison": city_count_comparison(result, selected, small_sample_n)}

@@ -22,7 +22,7 @@ def chart_panel(title: str, subtitle: str, graph_id: str, caption: str):
         html.Div([html.Div(className="level-gradient"),
                   html.Div([html.Span("0%"), html.Span("50%"), html.Span("100%")],
                            className="level-legend-labels")]),
-    ], className="level-color-legend", **{"aria-label": "Color scale: light blue at 0%, dark blue at 100%."})] if graph_id == "level-chart" else []
+    ], className="level-color-legend", **{"aria-label": "Color scale: dark blue at 0%, teal in the middle, gold at 100%."})] if graph_id == "level-chart" else []
     return html.Section([
         html.Div([html.H3(title), html.Span(subtitle, className="panel-subtitle")],
                  className="panel-heading"),
@@ -148,7 +148,7 @@ def build_layout(repository: Repository, default_dataset: str):
                                  **{"aria-label": "Interactive 3D US city map. Drag to move; Shift-drag to rotate."}),
                         html.Div(id="map-inspector", className="map-inspector", role="status"),
                     ], id="map-stage", className="map-stage"),
-                    html.P("Use 3D street view to see a city's column and surrounding roads together. City points are representative locations, not exact worksite addresses.",
+                    html.P("Explore geographic patterns in 3D. Select two cities for exact counts on a shared 2D baseline below, independent of camera angle. City points are representative locations, not exact worksite addresses.",
                            className="map-detail-note"),
                     html.Div([html.Div([html.Span("Median reported annual pay"),
                                        html.Div(className="salary-gradient"),

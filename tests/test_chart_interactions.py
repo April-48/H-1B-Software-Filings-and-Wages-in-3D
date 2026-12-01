@@ -37,11 +37,14 @@ def test_heatmap_percentage_text_retains_contrast_throughout_the_scale():
         linear = [c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in rgb]
         return sum(c * weight for c, weight in zip(linear, (.2126, .7152, .0722), strict=True))
 
+    lightness = []
     for percentage in range(101):
         background = luminance(sample_colorscale(LEVEL_SCALE, [percentage / 100], colortype="tuple")[0])
+        lightness.append(background)
         foreground = 1 if cell_text_color(percentage) == "#ffffff" else 0
         contrast = (max(background, foreground) + .05) / (min(background, foreground) + .05)
         assert contrast >= 4.5
+    assert all(after >= before for before, after in zip(lightness, lightness[1:]))
 
 
 def test_map_charts_and_legends_use_one_palette_with_consistent_city_order(repository):
