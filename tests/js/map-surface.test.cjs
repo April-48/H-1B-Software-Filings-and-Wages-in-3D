@@ -19,6 +19,7 @@ function setup(native = 'absent') {
       setAttribute(key, value) {this.attributes[key] = value;},
       removeAttribute(key) {delete this.attributes[key];},
       addEventListener(name, handler) {this.handlers[name] = handler;},
+      removeEventListener(name) {delete this.handlers[name];},
       append(...children) {this.children.push(...children);},
       replaceChildren(...children) {this.children = children;},
       focus() {document.activeElement = this;}};
@@ -30,9 +31,10 @@ function setup(native = 'absent') {
   const priorFocus = node();
   document.activeElement = priorFocus;
   const host = node();
+  const surface = node();
   const stage = node();
   stage.id = 'map-stage';
-  stage.querySelector = () => host;
+  stage.querySelector = selector => selector === '#city-map' ? surface : host;
   if (native !== 'absent') stage.requestFullscreen = async () => {
     if (native === 'rejected') throw new Error('Fullscreen is not available in this embed');
     document.fullscreenElement = stage;
@@ -46,10 +48,11 @@ function setup(native = 'absent') {
   const context = {window: {}, document};
   vm.runInNewContext(source, context);
   const controls = context.window.h1bMapSurface.mount(stage, {
-    onMode(mode) {actions.push(mode);}, onZoom(amount) {actions.push(amount);}, onTilt() {actions.push('tilt');}
+    onMode(mode) {actions.push(mode);}, onZoom(amount) {actions.push(amount);}, onTilt() {actions.push('tilt');},
+    onFullscreenGesture() {actions.push('cancel-picks');}
   });
   const get = id => nodes.find(element => element.id === id);
-  return {controls, stage, document, events, actions, get, priorFocus};
+  return {controls, stage, surface, document, events, actions, get, priorFocus};
 }
 
 test('native fullscreen keeps tools active and exiting restores focus and scroll', async () => {
@@ -103,3 +106,24 @@ test('on-map zoom limits and drag mode match the shared camera', () => {
   get('map-overlay-tilt').handlers.click();
   assert.deepEqual(actions, ['tilt']);
 });
+
+for (const availability of ['available', 'absent']) {
+  test(`canvas double-click toggles fullscreen and cancels city picks (${availability})`, async () => {
+    const {controls, stage, surface, actions} = setup(availability);
+    const event = {target: {closest: () => null}, prevented: 0, stopped: 0,
+      preventDefault() {this.prevented++;}, stopPropagation() {this.stopped++;}};
+    await surface.handlers.dblclick(event);
+    assert.equal(stage.classList.contains('map-expanded'), true);
+    await surface.handlers.dblclick(event);
+    assert.equal(stage.classList.contains('map-expanded'), false);
+    assert.equal(event.prevented, 2);
+    assert.equal(event.stopped, 2);
+    assert.deepEqual(actions, ['cancel-picks', 'cancel-picks']);
+    // Attribution links keep their own actions instead of expanding the map.
+    await surface.handlers.dblclick({...event, target: {closest: () => ({tagName: 'A'})}});
+    assert.equal(stage.classList.contains('map-expanded'), false);
+    assert.equal(actions.length, 2);
+    controls.destroy();
+    assert.equal(surface.handlers.dblclick, undefined);
+  });
+}

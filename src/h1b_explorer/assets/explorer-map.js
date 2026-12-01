@@ -34,6 +34,12 @@
   const usd = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0});
   const integer = new Intl.NumberFormat("en-US");
   const heightReferenceMeters = 1000000;
+  const pendingPicks = new Set();
+
+  function cancelPendingPicks() {
+    pendingPicks.forEach(timer => clearTimeout(timer));
+    pendingPicks.clear();
+  }
 
   function cityColor(city, active, contextColor) {
     return !active.size || active.has(city.city_id) ? [...city.color, 255] : [...contextColor];
@@ -162,6 +168,7 @@
     const host = document.getElementById("map-navigation");
     if (cameraControls || !host) return;
     const handlers = {
+      onFullscreenGesture: cancelPendingPicks,
       onMode(mode) {
         dragMode = mode;
         if (instance) instance.setProps({controller: controllerOptions()});
@@ -296,7 +303,14 @@
         },
         onClick: ({object}) => {
           if (object && object.city_id && window.dash_clientside) {
-            window.dash_clientside.set_props("map-click", {data: {city_id: object.city_id, event_id: Date.now()}});
+            // Give the browser time to distinguish a single pick from a
+            // double-click fullscreen gesture. Independent picks stay queued.
+            const cityId = object.city_id;
+            const timer = setTimeout(() => {
+              pendingPicks.delete(timer);
+              window.dash_clientside.set_props("map-click", {data: {city_id: cityId, event_id: Date.now()}});
+            }, 400);
+            pendingPicks.add(timer);
           }
         },
         onError: error => showError(container, error),
@@ -356,6 +370,7 @@
   }
   window.h1bMap = {update, cityColor};
   window.addEventListener("beforeunload", () => {
+    cancelPendingPicks();
     if (resizeObserver) resizeObserver.disconnect();
     if (surfaceControls) surfaceControls.destroy();
     if (instance) instance.finalize();

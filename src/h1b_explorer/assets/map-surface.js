@@ -4,6 +4,7 @@
 
   function mount(stage, handlers) {
     const host = stage.querySelector("#map-overlay-controls");
+    const surface = stage.querySelector("#city-map");
     const header = document.createElement("div");
     header.className = "map-surface-header";
     const title = document.createElement("span");
@@ -114,6 +115,14 @@
       }
     }
 
+    function onDoubleClick(event) {
+      if (event.target.closest?.("a, button, input, select, textarea, [role='button']")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      handlers.onFullscreenGesture?.();
+      return toggleFullscreen();
+    }
+
     function onKeyDown(event) {
       if (!expanded) return;
       if (event.key === "Escape") {
@@ -136,6 +145,7 @@
     fullscreen.setAttribute("aria-expanded", "false");
     document.addEventListener("fullscreenchange", onFullscreenChange);
     document.addEventListener("keydown", onKeyDown);
+    surface.addEventListener("dblclick", onDoubleClick, true);
 
     return {
       setState(view, mode) {
@@ -149,6 +159,7 @@
       destroy() {
         document.removeEventListener("fullscreenchange", onFullscreenChange);
         document.removeEventListener("keydown", onKeyDown);
+        surface.removeEventListener("dblclick", onDoubleClick, true);
         document.documentElement.classList.remove("map-fullscreen-open");
       }
     };
