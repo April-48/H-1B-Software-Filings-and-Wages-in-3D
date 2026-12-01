@@ -49,7 +49,7 @@ function setup(native = 'absent') {
   vm.runInNewContext(source, context);
   const controls = context.window.h1bMapSurface.mount(stage, {
     onMode(mode) {actions.push(mode);}, onZoom(amount) {actions.push(amount);}, onTilt() {actions.push('tilt');},
-    onFullscreenGesture() {actions.push('cancel-picks');}
+    onZoomGesture() {actions.push('cancel-picks');}
   });
   const get = id => nodes.find(element => element.id === id);
   return {controls, stage, surface, document, events, actions, get, priorFocus};
@@ -108,20 +108,21 @@ test('on-map zoom limits and drag mode match the shared camera', () => {
 });
 
 for (const availability of ['available', 'absent']) {
-  test(`canvas double-click toggles fullscreen and cancels city picks (${availability})`, async () => {
-    const {controls, stage, surface, actions} = setup(availability);
+  test(`canvas double-click leaves zoom events available and preserves fullscreen mode (${availability})`, async () => {
+    const {controls, stage, surface, actions, get} = setup(availability);
     const event = {target: {closest: () => null}, prevented: 0, stopped: 0,
       preventDefault() {this.prevented++;}, stopPropagation() {this.stopped++;}};
     await surface.handlers.dblclick(event);
-    assert.equal(stage.classList.contains('map-expanded'), true);
+    assert.equal(stage.classList.contains('map-expanded'), false);
+    await get('map-fullscreen').handlers.click();
     await surface.handlers.dblclick(event);
-    assert.equal(stage.classList.contains('map-expanded'), false);
-    assert.equal(event.prevented, 2);
-    assert.equal(event.stopped, 2);
+    assert.equal(stage.classList.contains('map-expanded'), true);
+    assert.equal(event.prevented, 0);
+    assert.equal(event.stopped, 0);
     assert.deepEqual(actions, ['cancel-picks', 'cancel-picks']);
-    // Attribution links keep their own actions instead of expanding the map.
+    // Attribution links keep their own actions instead of canceling city picks.
     await surface.handlers.dblclick({...event, target: {closest: () => ({tagName: 'A'})}});
-    assert.equal(stage.classList.contains('map-expanded'), false);
+    assert.equal(stage.classList.contains('map-expanded'), true);
     assert.equal(actions.length, 2);
     controls.destroy();
     assert.equal(surface.handlers.dblclick, undefined);

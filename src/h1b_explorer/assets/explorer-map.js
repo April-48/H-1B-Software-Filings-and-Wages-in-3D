@@ -152,7 +152,7 @@
 
   function controllerOptions() {
     return {dragMode, dragPan: true, dragRotate: true, touchRotate: true,
-      keyboard: true, inertia: 100, doubleClickZoom: false};
+      keyboard: true, inertia: 100, doubleClickZoom: true};
   }
 
   function setView(next) {
@@ -168,7 +168,7 @@
     const host = document.getElementById("map-navigation");
     if (cameraControls || !host) return;
     const handlers = {
-      onFullscreenGesture: cancelPendingPicks,
+      onZoomGesture: cancelPendingPicks,
       onMode(mode) {
         dragMode = mode;
         if (instance) instance.setProps({controller: controllerOptions()});
@@ -304,7 +304,7 @@
         onClick: ({object}) => {
           if (object && object.city_id && window.dash_clientside) {
             // Give the browser time to distinguish a single pick from a
-            // double-click fullscreen gesture. Independent picks stay queued.
+            // double-click zoom gesture. Independent picks stay queued.
             const cityId = object.city_id;
             const timer = setTimeout(() => {
               pendingPicks.delete(timer);

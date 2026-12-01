@@ -117,10 +117,8 @@
 
     function onDoubleClick(event) {
       if (event.target.closest?.("a, button, input, select, textarea, [role='button']")) return;
-      event.preventDefault();
-      event.stopPropagation();
-      handlers.onFullscreenGesture?.();
-      return toggleFullscreen();
+      // Leave the event available to deck.gl's pointer-anchored zoom controller.
+      handlers.onZoomGesture?.();
     }
 
     function onKeyDown(event) {
