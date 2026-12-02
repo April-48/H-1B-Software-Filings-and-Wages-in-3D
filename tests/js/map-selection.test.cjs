@@ -67,7 +67,7 @@ async function mountedMap() {
   const update = async selected => {
     await window.h1bMap.update({cities: cities.map(city => ({...city, selected: selected.includes(city.city_id)})),
       comparison: {rows: []}, max_cases: 6378, dataset_id: 'test', context_color: [197, 207, 219, 100]},
-    'us', 1, 1, 0, selected.at(-1));
+    'us', 1, 1, 0, selected[0], selected[1]);
   };
   await update([]);
   return {renderer, changes, cities, update, advance};

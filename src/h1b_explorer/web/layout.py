@@ -81,15 +81,13 @@ def build_layout(repository: Repository, default_dataset: str):
                       html.A("Data & methodology", href="#methodology")], className="header-source"),
         ], className="page-header"),
         html.Details([
-            html.Summary([html.Span("Filter & compare", className="filter-summary-title"),
-                          html.Span("Employer, cities & annual pay", className="filter-summary-hint")]),
+            html.Summary([html.Span("Filter data", className="filter-summary-title"),
+                          html.Span("Employer & annual pay", className="filter-summary-hint")]),
             html.Section([
             field("Disclosure snapshot", dcc.Dropdown(id="dataset", options=datasets,
                   value=dataset, clearable=False)),
             field("Employer", dcc.Dropdown(id="employer", placeholder="All employers",
                   searchable=True, options=[], value=None)),
-            field("Compare cities · choose up to two", dcc.Dropdown(id="selected-cities",
-                  options=[], value=[], multi=True, placeholder="Search a city or click the map"), "city-field"),
             html.Div([html.Label("Annual pay lower bound (USD)"), html.Div([
                 html.Label("Minimum annual pay", htmlFor="wage-min", className="sr-only"),
                 dcc.Input(id="wage-min", type="number", min=0, placeholder="Min", debounce=True),
@@ -100,7 +98,6 @@ def build_layout(repository: Repository, default_dataset: str):
             html.Button("Reset", id="reset", n_clicks=0, className="reset-button"),
             ], className="filter-bar", **{"aria-label": "Explorer filters"}),
         ], id="explorer-filters", className="filter-drawer"),
-        html.Div(id="selection-message", className="selection-message", role="status"),
         html.Div(id="query-error", className="query-error", role="alert"),
         dcc.Loading(type="circle", delay_show=350, children=[
             html.Section(id="metrics", className="metrics", **{"aria-label": "Current filter totals"}),
@@ -112,14 +109,33 @@ def build_layout(repository: Repository, default_dataset: str):
                               html.Span("Interactive 3D map", className="map-badge")],
                              className="panel-heading map-heading"),
                     html.Div([
-                        html.Div([
-                            html.Label("City detail", htmlFor="map-focus-city"),
-                            dcc.Dropdown(id="map-focus-city", options=[], value=None,
-                                         searchable=True, clearable=True,
-                                         placeholder="Search a city · none selected"),
-                            html.Button("3D street view", id="map-city-detail", n_clicks=0,
+                        html.Div([html.Strong("Compare cities"), html.Div([
+                            html.Button("Show both", id="view-city-pair", n_clicks=0,
                                         disabled=True, type="button"),
-                        ], className="camera-detail"),
+                            html.Button("Clear both", id="clear-cities", n_clicks=0,
+                                        disabled=True, type="button"),
+                        ], className="city-comparison-actions")], className="city-comparison-heading"),
+                        html.P("Search City A, then City B. The map and charts compare them automatically.",
+                               className="city-comparison-hint"),
+                        html.Div([
+                            html.Div([
+                                html.Label([html.Span("A", className="city-slot-badge", **{"aria-hidden": "true"}), "City A"], htmlFor="city-a"),
+                                dcc.Dropdown(id="city-a", options=[], value=None,
+                                             searchable=True, clearable=True,
+                                             placeholder="Search first city"),
+                                html.Button("Zoom to City A", id="street-city-a", n_clicks=0,
+                                            disabled=True, type="button"),
+                            ], className="city-comparison-slot city-slot-a"),
+                            html.Div([
+                                html.Label([html.Span("B", className="city-slot-badge", **{"aria-hidden": "true"}), "City B"], htmlFor="city-b"),
+                                dcc.Dropdown(id="city-b", options=[], value=None,
+                                             searchable=True, clearable=True, disabled=True,
+                                             placeholder="Choose City A first"),
+                                html.Button("Zoom to City B", id="street-city-b", n_clicks=0,
+                                            disabled=True, type="button"),
+                            ], className="city-comparison-slot city-slot-b"),
+                        ], className="city-comparison-inputs"),
+                        html.Div(id="selection-message", className="selection-message", role="status"),
                     ], id="map-city-shortcuts", className="map-city-shortcuts"),
                     html.Details([
                         html.Summary("Map settings"),
@@ -148,7 +164,7 @@ def build_layout(repository: Repository, default_dataset: str):
                                  **{"aria-label": "Interactive 3D US city map. Drag to move; Shift-drag to rotate; double-click to zoom in."}),
                         html.Div(id="map-inspector", className="map-inspector", role="status"),
                     ], id="map-stage", className="map-stage"),
-                    html.P("Double-click the map to zoom in around that location. Use Fullscreen to expand the map panel. Select two cities for exact counts on the 2D baseline below. City points are representative locations, not exact worksite addresses.",
+                    html.P("Choose City A and City B above to compare, or click columns as a shortcut. Double-click to zoom; drag to move. Fullscreen expands the map panel. City points are representative locations, not exact worksite addresses.",
                            className="map-detail-note"),
                     html.Div([html.Div([html.Span("Median reported annual pay"),
                                        html.Div(className="salary-gradient"),

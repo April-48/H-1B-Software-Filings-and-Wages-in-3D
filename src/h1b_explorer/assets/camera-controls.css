@@ -1,9 +1,20 @@
 .map-city-shortcuts {padding: 17px 22px 12px;}
-.camera-detail {display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 10px;}
-.camera-detail label {font-size: 14px; color: var(--muted);}
-#map-focus-city {min-width: 0; width: 100%; font-size: 14px;}
-.camera-detail>#map-city-detail {padding: 11px 14px; border: 1px solid var(--blue); background: var(--blue); border-radius: 8px; color: white; font-size: 14px; white-space: nowrap; font-weight: 500;}
-.camera-detail>#map-city-detail:hover {background: #0b5a4d;}
+.city-comparison-heading {display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px;}
+.city-comparison-actions {display: flex; gap: 7px;}
+.city-comparison-heading button {border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--ink); padding: 6px 10px; font-size: 12px;}
+.city-comparison-heading button:disabled {opacity: .45; cursor: default;}
+.city-comparison-heading #view-city-pair {background: var(--blue); color: white; border-color: var(--blue);}
+.city-comparison-hint {font-size: 12px; color: var(--muted); line-height: 1.6; margin: 6px 0 14px;}
+.city-comparison-inputs {display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 14px;}
+.city-comparison-slot {min-width: 0; border-left: 3px solid var(--series-one); padding-left: 10px;}
+.city-slot-b {border-color: var(--series-two);}
+.city-comparison-slot>label {display: flex; align-items: center; gap: 7px; margin-bottom: 7px; color: var(--ink); font-size: 13px; font-weight: 600;}
+.city-slot-badge {display: inline-grid; place-items: center; width: 21px; height: 21px; border-radius: 50%; background: var(--series-one); color: white; font-size: 11px;}
+.city-slot-b .city-slot-badge {background: var(--series-two);}
+#city-a, #city-b {min-width: 0; width: 100%; font-size: 14px;}
+.city-comparison-slot>button {margin-top: 7px; padding: 5px 0; border: 0; background: transparent; color: var(--blue); font-size: 12px; text-decoration: underline; text-underline-offset: 3px;}
+.city-comparison-slot>button:disabled {color: var(--muted); opacity: .5; text-decoration: none; cursor: default;}
+.map-city-shortcuts .selection-message {font-size: 12px; line-height: 1.5;}
 .map-settings {border-bottom: 1px solid var(--line); background: #fff;}
 .map-settings>summary {display: flex; align-items: center; list-style: none; color: var(--muted); font-size: 12px; padding: 0 22px 13px;}
 .map-settings>summary::after {font-size: 17px;}
@@ -30,9 +41,7 @@
 .map-detail-note {padding: 13px 24px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; line-height: 1.7;}
 @media (max-width: 600px) {
   .map-city-shortcuts {padding: 16px 18px 10px;}
-  .camera-detail {grid-template-columns: minmax(0,1fr) auto; gap: 8px;}
-  .camera-detail label {grid-column: 1 / -1; font-size: 14px;}
-  .camera-detail>#map-city-detail {padding: 11px 12px; font-size: 14px;}
+  .city-comparison-inputs {grid-template-columns: minmax(0,1fr); gap: 12px;}
   .map-settings>summary {padding-inline: 18px;}
   .map-navigation, .basemap-controls {padding-inline: 18px;}
   .camera-ranges {gap: 18px;}

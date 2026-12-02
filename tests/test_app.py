@@ -29,10 +29,15 @@ def test_city_search_starts_empty_and_can_be_cleared(repository):
         return None
 
     layout = app.server.test_client().get("/_dash-layout").json
-    city = props_for(layout, "map-focus-city")
-    assert city["value"] is None
-    assert city["searchable"] and city["clearable"]
-    assert props_for(layout, "map-city-detail")["disabled"]
+    for component_id in ("city-a", "city-b"):
+        city = props_for(layout, component_id)
+        assert city["value"] is None
+        assert city["searchable"] and city["clearable"]
+    assert props_for(layout, "city-b")["disabled"]
+    assert props_for(layout, "clear-cities")["disabled"]
+    assert props_for(layout, "street-city-a")["disabled"]
+    assert props_for(layout, "street-city-b")["disabled"]
+    assert props_for(layout, "map-focus-city") is None
 
 
 def test_local_map_engine_assets_are_served(repository):

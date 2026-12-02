@@ -37,12 +37,13 @@ def run():
         expect(page.locator("#map-mode-pan")).to_have_attribute("aria-pressed", "true")
         expect(page.locator("#map-overlay-pan")).to_have_attribute("aria-pressed", "true")
         expect(page.locator("#map-pitch")).to_have_value("60")
-        # City focus preserves 3D tilt and leaves case filters alone, including at street zoom.
-        expect(page.locator("#map-focus-city")).to_contain_text("none selected")
-        page.locator("#map-focus-city").click()
+        # Searchable city comparison is visible without opening the filter drawer.
+        expect(page.locator("#city-a")).to_contain_text("Search first city")
+        expect(page.locator("#city-b")).to_be_disabled()
+        page.locator("#city-a").click()
         page.get_by_role("searchbox").fill("New York")
-        page.get_by_role("option", name="New York, NY · 5,087 cases", exact=True).click()
-        page.locator("#map-city-detail").click()
+        page.get_by_role("option", name="New York, NY (5,087)", exact=True).click()
+        page.locator("#street-city-a").click()
         expect(page.locator("#map-pitch")).to_have_value("55")
         expect(page.locator("#map-zoom-value")).to_have_text("Zoom 14.0")
         expect(page.locator("#metrics")).to_contain_text("111,508")
@@ -63,8 +64,8 @@ def run():
         expect(page.locator("#metrics")).to_contain_text("111,508")
         page.locator("#map-fullscreen").press("Escape")
         expect(page.locator("#map-fullscreen")).to_have_attribute("aria-expanded", "false")
-        page.locator("#map-focus-city .dash-dropdown-clear").click()
-        expect(page.locator("#map-focus-city")).to_contain_text("none selected")
+        page.locator("#clear-cities").click()
+        expect(page.locator("#city-a")).to_contain_text("Search first city")
         expect(page.locator("#comparison-label")).to_contain_text("United States")
         page.locator("#map-reset-view").click()
 
@@ -97,15 +98,14 @@ def run():
         expect(page.locator("#map-mode-pan")).to_have_attribute("aria-pressed", "true")
         page.screenshot(path=str(ROOT / "artifacts/overview.png"), full_page=True)
 
-        def select_city(name):
-            if page.locator("#selected-cities").get_attribute("aria-expanded") != "true":
-                page.locator("#selected-cities").click()
-            page.get_by_placeholder("Search", exact=True).fill(name)
+        def select_city(name, slot):
+            page.locator(f"#city-{slot}").click()
+            page.get_by_role("searchbox").fill(name)
             page.get_by_role("option", name=name, exact=False).first.click()
             page.keyboard.press("Escape")
 
-        select_city("New York, NY")
-        select_city("Seattle, WA")
+        select_city("New York, NY", "a")
+        select_city("Seattle, WA", "b")
         expect(page.locator("#comparison-label")).to_contain_text("11,465 cases")
         expect(page.locator("#city-detail")).to_contain_text("5,087 cases")
         expect(page.locator("#city-detail")).to_contain_text("6,378 cases")
@@ -113,8 +113,10 @@ def run():
         expect(page.locator("#view-insights")).to_contain_text("$10,786")
         expect(page.locator("#metrics")).to_contain_text("111,508")
         page.screenshot(path=str(ROOT / "artifacts/compare-new-york-seattle.png"), full_page=True)
-        select_city("Austin, TX")
-        expect(page.locator("#selection-message")).to_contain_text("Choose up to two")
+        select_city("Austin, TX", "b")
+        expect(page.locator("#comparison-label")).to_contain_text("8,466 cases")
+        expect(page.locator("#city-b")).to_contain_text("Austin, TX")
+        select_city("Seattle, WA", "b")
         expect(page.locator("#comparison-label")).to_contain_text("11,465 cases")
 
         page.locator("#wage-range").get_by_text("Full range with extremes", exact=True).click()

@@ -44,39 +44,49 @@ def method_notes(manifest):
 def register_callbacks(app, service: ExplorerService):
     repository = service.repository
 
-    @app.callback(Output("selected-cities", "options"), Output("period-label", "children"),
+    @app.callback(Output("period-label", "children"),
                   Output("methodology-content", "children"), Input("dataset", "value"))
     def dataset_metadata(dataset):
         manifest = repository.snapshot(dataset).manifest
-        return (repository.options(dataset)["cities"],
-                f"{manifest['label']} · {manifest['period_start']} – {manifest['period_end']}",
+        return (f"{manifest['label']} · {manifest['period_start']} – {manifest['period_end']}",
                 method_notes(manifest))
+
+    @app.callback(Output("city-a", "options"), Output("city-b", "options"),
+                  Output("city-b", "disabled"), Output("city-b", "placeholder"),
+                  Input("dataset", "value"), Input("city-a", "value"), Input("city-b", "value"))
+    def city_options(dataset, city_a, city_b):
+        cities = repository.options(dataset)["cities"]
+        return ([{**city, "disabled": city["value"] == city_b} for city in cities],
+                [{**city, "disabled": city["value"] == city_a} for city in cities],
+                not bool(city_a), "Search second city" if city_a else "Choose City A first")
 
     @app.callback(Output("employer", "options"), Input("employer", "search_value"),
                   Input("dataset", "value"), Input("employer", "value"))
     def employer_options(search, dataset, selected):
         return repository.employers(dataset, search, selected)
 
-    @app.callback(Output("selection", "data"), Output("selected-cities", "value"),
-                  Output("selection-message", "children"), Output("map-focus-city", "value"),
-                  Input("selected-cities", "value"), Input("map-focus-city", "value"),
-                  Input("map-click", "data"), Input("reset", "n_clicks"),
+    @app.callback(Output("selection", "data"), Output("city-a", "value"), Output("city-b", "value"),
+                  Output("selection-message", "children"), Output("clear-cities", "disabled"),
+                  Input("city-a", "value"), Input("city-b", "value"),
+                  Input("map-click", "data"), Input("clear-cities", "n_clicks"), Input("reset", "n_clicks"),
                   Input("dataset", "value"), State("selection", "data"))
-    def select_cities(dropdown, focused, click, _reset, _dataset, previous):
+    def select_cities(city_a, city_b, click, _clear, _reset, _dataset, previous):
         trigger = ctx.triggered_id
-        if trigger in ("reset", "dataset", None):
-            return [], [], "", None
-        if trigger == "map-focus-city":
-            values = [focused] if focused else []
-            return values, values, "", focused
-        if trigger == "map-click" and click and click.get("city_id"):
+        message = ""
+        if trigger in ("reset", "dataset", "clear-cities", None) or (trigger == "map-click" and click and click.get("clear")):
+            values = []
+        elif trigger == "map-click" and click and click.get("city_id"):
             values, message = toggle_city(previous, click["city_id"])
-            focused = click["city_id"] if click["city_id"] in values else (values[-1] if values else None)
-            return values, values, message, focused
-        if len(dropdown or []) > 2:
-            return previous or [], previous or [], "Choose up to two cities. Remove a city first.", no_update
-        values = dropdown or []
-        return values, values, "", values[-1] if values else None
+            if message:
+                message = "Two cities are selected. Use City A or City B above to replace one."
+        elif city_a and city_a == city_b:
+            values = previous or [city_a]
+            message = "Choose a different city for City B."
+        else:
+            values = [city for city in (city_a, city_b) if city]
+            if trigger == "city-a" and not city_a and city_b:
+                message = "The remaining city moved to City A. Use Clear both to return to the national view."
+        return values, values[0] if values else None, values[1] if len(values) > 1 else None, message, not bool(values)
 
     @app.callback(Output("employer", "value"), Output("wage-min", "value"),
                   Output("wage-max", "value"), Output("camera", "value"),
@@ -119,7 +129,7 @@ def register_callbacks(app, service: ExplorerService):
                 else:
                     detail.append(html.Div([html.Strong(label), html.Span("No mapped cases under current filters. See comparison charts for any unlocated records.")]))
             if not detail:
-                detail = html.P("Select one or two cities to compare their employers, wages and wage levels. Use Rotate or Pan above to choose how dragging moves the map.")
+                detail = html.P("Search City A and City B above to compare their employers, wages and wage levels. Map columns are an optional selection shortcut.")
             coverage = f"{summary['located']:,} of {summary['cases']:,} filtered cases are located on the map. {summary['cases']-summary['located']:,} unmatched cases remain in totals."
             color = result["color_range"]
             insights = [html.Article([
@@ -138,9 +148,11 @@ def register_callbacks(app, service: ExplorerService):
             return (*([no_update] * 9), "The data could not be loaded. Check the server log and processed snapshot.", no_update)
 
     app.clientside_callback(
-        """function(payload, camera, height, opacity, reset, focused, streetClicks) {
+        """function(payload, camera, height, opacity, reset, streetA, streetB, pairClicks, cityA, cityB) {
             const trigger = window.dash_clientside.callback_context.triggered.map(item => item.prop_id).join('|');
-            return window.h1bMap.update(payload, camera, height, opacity, reset, focused, trigger);
+            return window.h1bMap.update(payload, camera, height, opacity, reset, cityA, cityB, trigger);
         }""", Output("map-sink", "children"), Input("map-data", "data"),
         Input("camera", "value"), Input("height-scale", "value"), Input("map-opacity", "value"),
-        Input("reset", "n_clicks"), Input("map-focus-city", "value"), Input("map-city-detail", "n_clicks"))
+        Input("reset", "n_clicks"), Input("street-city-a", "n_clicks"), Input("street-city-b", "n_clicks"),
+        Input("view-city-pair", "n_clicks"),
+        State("city-a", "value"), State("city-b", "value"))

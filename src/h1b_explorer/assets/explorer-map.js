@@ -30,7 +30,6 @@
   let currentComparison = {rows: []};
   let focusedCityId = null;
   let hoverCityId = null;
-  const cityLabels = new Map();
   const usd = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0});
   const integer = new Intl.NumberFormat("en-US");
   const heightReferenceMeters = 1000000;
@@ -68,7 +67,7 @@
     clear.textContent = "Clear cities";
     clear.id = "map-clear-cities";
     clear.disabled = !focusedCityId && !currentCities.some(city => city.selected);
-    clear.addEventListener("click", () => window.dash_clientside.set_props("selected-cities", {value: []}));
+    clear.addEventListener("click", () => window.dash_clientside.set_props("map-click", {data: {clear: true, event_id: Date.now()}}));
     const actions = document.createElement("div");
     actions.className = "map-inspector-actions";
     if (comparisonRows.length) {
@@ -101,7 +100,7 @@
     }
     if (!rows.length) body.textContent = focusedCityId
       ? "This city has no mapped cases under the current filters. Comparison charts retain any unlocated records."
-      : "Search or click two cities to compare their exact counts on a shared 2D baseline. Hover a column for pay and employer details.";
+      : "Choose City A, then City B in the search boxes above the map. Their exact counts appear here on a shared 2D baseline.";
     if (comparisonRows.length) {
       const chart = document.createElement("div");
       chart.className = "city-count-chart";
@@ -230,7 +229,7 @@
     message.textContent = "The 3D map needs WebGL2. You can still select cities above and use all comparison charts.";
   }
 
-  async function update(payload, camera, height, opacity, reset, focused, trigger = "") {
+  async function update(payload, camera, height, opacity, reset, cityA, cityB, trigger = "") {
     if (!payload) return "";
     const request = ++sequence;
     const container = document.getElementById("city-map");
@@ -240,24 +239,16 @@
       if (request !== sequence) return "";
       const data = payload.cities || [];
       const selected = data.filter(city => city.selected);
-      const citiesChanged = currentCities !== data;
       currentCities = data;
       currentComparison = payload.comparison || {rows: []};
       const previousFocus = focusedCityId;
-      focusedCityId = focused || null;
+      focusedCityId = cityB || cityA || null;
       if (previousFocus !== focusedCityId) hoverCityId = null;
       if (!data.some(city => city.city_id === hoverCityId)) hoverCityId = null;
-      if (citiesChanged) {
-        data.forEach(city => cityLabels.set(city.city_id, city.city_label));
-        const options = [...data].sort((a, b) => a.city_label.localeCompare(b.city_label))
-          .map(city => ({label: `${city.city_label} · ${integer.format(city.cases)} cases`, value: city.city_id}));
-        if (focusedCityId && !data.some(city => city.city_id === focusedCityId)) {
-          options.push({label: cityLabels.get(focusedCityId) || focusedCityId, value: focusedCityId});
-        }
-        window.dash_clientside.set_props("map-focus-city", {options});
-      }
-      const focusCity = data.find(city => city.city_id === focusedCityId);
-      window.dash_clientside.set_props("map-city-detail", {disabled: !focusCity});
+      window.dash_clientside.set_props("street-city-a", {disabled: !data.some(city => city.city_id === cityA)});
+      window.dash_clientside.set_props("street-city-b", {disabled: !data.some(city => city.city_id === cityB)});
+      const mappedPair = cityA && cityB ? [cityA, cityB].map(id => data.find(city => city.city_id === id)).filter(Boolean) : [];
+      window.dash_clientside.set_props("view-city-pair", {disabled: mappedPair.length !== 2});
       const baseElevationScale = (heightReferenceMeters / Math.max(payload.max_cases, 1)) * (height || 1);
       if (!basemap) {
         basemap = window.h1bBasemap.mount(document.getElementById("map-basemap-controls"), () => {
@@ -270,6 +261,13 @@
         if (!hoverCityId && focusedCityId) active.add(focusedCityId);
         const key = [...active].join(";");
         const color = city => cityColor(city, active, payload.context_color);
+        // Screen-facing rings keep a constant size at every zoom/tilt. Draw the
+        // outline above neighboring columns so a selected city is never hidden.
+        const selectionRing = {data: selected, getPosition: d => [d.longitude, d.latitude],
+          filled: false, stroked: true, billboard: true, radiusUnits: "pixels", getRadius: 18,
+          radiusMinPixels: 18, radiusMaxPixels: 18,
+          lineWidthUnits: "pixels", pickable: false,
+          parameters: {depthCompare: "always", depthWriteEnabled: false}};
         return [
           basemap.needsFallback() && new deck.GeoJsonLayer({id: "states", data: geography, pickable: false,
             filled: true, stroked: true, getFillColor: [226, 234, 242],
@@ -285,15 +283,12 @@
             elevationScale: geometry.elevationScale, getFillColor: color,
             updateTriggers: {getFillColor: [key]},
             material: {ambient: .9, diffuse: .3, shininess: 8}}),
-          new deck.ScatterplotLayer({id: "selected-city-halos", data: selected,
-            getPosition: d => [d.longitude, d.latitude], filled: false, stroked: true,
-            getRadius: geometry.selectionRadius, radiusMinPixels: 8, radiusMaxPixels: 24,
-            getLineColor: [255, 255, 255], lineWidthMinPixels: 7, pickable: false}),
-          new deck.ScatterplotLayer({id: "selected-cities", data: selected,
-            getPosition: d => [d.longitude, d.latitude], filled: false, stroked: true,
-            getRadius: geometry.selectionRadius, radiusMinPixels: 8, radiusMaxPixels: 24,
-            getLineColor: d => d.comparison_color,
-            lineWidthMinPixels: 3.5, pickable: false})
+          new deck.ScatterplotLayer({...selectionRing, id: "selected-city-outlines",
+            getLineColor: [15, 23, 42], getLineWidth: 11, lineWidthMinPixels: 11, lineWidthMaxPixels: 11}),
+          new deck.ScatterplotLayer({...selectionRing, id: "selected-city-halos",
+            getLineColor: [255, 255, 255], getLineWidth: 8, lineWidthMinPixels: 8, lineWidthMaxPixels: 8}),
+          new deck.ScatterplotLayer({...selectionRing, id: "selected-cities",
+            getLineColor: d => d.comparison_color, getLineWidth: 5, lineWidthMinPixels: 5, lineWidthMaxPixels: 5})
         ];
       };
       const props = {
@@ -338,10 +333,24 @@
         if (previousDataset !== payload.dataset_id || previousReset !== reset) dragMode = "pan";
         props.controller = controllerOptions();
       }
-      if (previousFocus && !focusedCityId && trigger.includes("map-focus-city.value")) currentView = defaultView(camera, container);
-      if (trigger.includes("map-city-detail.n_clicks") && focusCity) {
-        currentView = {...currentView, longitude: focusCity.longitude, latitude: focusCity.latitude,
+      if (previousFocus && !focusedCityId && !selected.length) currentView = defaultView(camera, container);
+      const streetTarget = trigger.includes("street-city-a.n_clicks") ? cityA
+        : trigger.includes("street-city-b.n_clicks") ? cityB : null;
+      const streetCity = data.find(city => city.city_id === streetTarget);
+      if (streetCity) {
+        currentView = {...currentView, longitude: streetCity.longitude, latitude: streetCity.latitude,
           zoom: 14, pitch: 55, bearing: 0};
+      }
+      if (trigger.includes("view-city-pair.n_clicks") && mappedPair.length === 2) {
+        const [first, second] = mappedPair;
+        // Unwrap the shorter arc for places on opposite sides of the date line.
+        const secondLongitude = first.longitude + ((second.longitude - first.longitude + 540) % 360) - 180;
+        const bounds = [[Math.min(first.longitude, secondLongitude), Math.min(first.latitude, second.latitude)],
+          [Math.max(first.longitude, secondLongitude), Math.max(first.latitude, second.latitude)]];
+        const fitted = new deck.WebMercatorViewport({width: container.clientWidth, height: container.clientHeight})
+          .fitBounds(bounds, {padding: {top: 160, bottom: 60, left: 48, right: 48}, maxZoom: 10, minExtent: .01});
+        currentView = {...currentView, longitude: fitted.longitude, latitude: fitted.latitude,
+          zoom: Math.max(1, fitted.zoom), pitch: 45, bearing: 0};
       }
       props.viewState = currentView;
       props.layers = buildLayers();

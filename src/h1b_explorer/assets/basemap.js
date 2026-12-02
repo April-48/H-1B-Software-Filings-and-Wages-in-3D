@@ -78,8 +78,7 @@
     return {
       radius: Math.max(.05, Math.min(26000, mpp * (3.5 + 4 * detail))),
       elevationScale: baseElevationScale * Math.min(1, mpp * (180 - 30 * detail) / 1000000),
-      markerRadius: Math.max(.05, mpp * 2.5),
-      selectionRadius: Math.max(.05, mpp * 12)
+      markerRadius: Math.max(.05, mpp * 2.5)
     };
   }
 
