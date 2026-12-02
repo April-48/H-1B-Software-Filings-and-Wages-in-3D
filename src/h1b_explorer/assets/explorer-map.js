@@ -34,11 +34,18 @@
   const usd = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0});
   const integer = new Intl.NumberFormat("en-US");
   const heightReferenceMeters = 1000000;
+  const doubleClickInterval = 650;
+  const doubleClickDistance = 16;
   const pendingPicks = new Set();
 
-  function cancelPendingPicks() {
-    pendingPicks.forEach(timer => clearTimeout(timer));
-    pendingPicks.clear();
+  function cancelPendingPicks(event) {
+    for (const pick of pendingPicks) {
+      const point = event?.offsetCenter;
+      if (!point || !pick.point || Math.hypot(point.x - pick.point.x, point.y - pick.point.y) <= doubleClickDistance) {
+        clearTimeout(pick.timer);
+        pendingPicks.delete(pick);
+      }
+    }
   }
 
   function cityColor(city, active, contextColor) {
@@ -168,7 +175,6 @@
     const host = document.getElementById("map-navigation");
     if (cameraControls || !host) return;
     const handlers = {
-      onZoomGesture: cancelPendingPicks,
       onMode(mode) {
         dragMode = mode;
         if (instance) instance.setProps({controller: controllerOptions()});
@@ -292,6 +298,12 @@
       };
       const props = {
         controller: controllerOptions(),
+        // Collect single taps immediately; commit a pick only after the shared
+        // double-click window. The bundled engine also emits clicks before zoom.
+        eventRecognizerOptions: {
+          dblclick: {interval: doubleClickInterval, posThreshold: doubleClickDistance},
+          click: {interval: 0}
+        },
         onViewStateChange: ({viewState}) => setView(viewState),
         getTooltip: null,
         onHover: ({object}) => {
@@ -301,16 +313,21 @@
           instance.setProps({layers: buildLayers()});
           renderInspector();
         },
-        onClick: ({object}) => {
+        onClick: ({object}, event) => {
+          // deck.gl sends both recognized click and dblclick events here.
+          // A zoom gesture must never toggle the city under the pointer.
+          if (event.type === "dblclick") {
+            cancelPendingPicks(event);
+            return;
+          }
           if (object && object.city_id && window.dash_clientside) {
-            // Give the browser time to distinguish a single pick from a
-            // double-click zoom gesture. Independent picks stay queued.
+            const pick = {point: event.offsetCenter && {...event.offsetCenter}};
             const cityId = object.city_id;
-            const timer = setTimeout(() => {
-              pendingPicks.delete(timer);
+            pick.timer = setTimeout(() => {
+              pendingPicks.delete(pick);
               window.dash_clientside.set_props("map-click", {data: {city_id: cityId, event_id: Date.now()}});
-            }, 400);
-            pendingPicks.add(timer);
+            }, doubleClickInterval);
+            pendingPicks.add(pick);
           }
         },
         onError: error => showError(container, error),
