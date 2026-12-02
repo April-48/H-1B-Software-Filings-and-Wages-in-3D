@@ -70,14 +70,12 @@ def build_layout(repository: Repository, default_dataset: str):
         ], className="top-nav", **{"aria-label": "Main navigation"}),
         html.Header([
             html.Div([
-                html.P("A NEW PERSPECTIVE ON PUBLIC LCA DATA", className="eyebrow"),
-                html.H1(["H-1B Software Filings", html.Br(), html.Span("and Wages in 3D")]),
-                html.P("Explore filing concentration, compare city pay, and see which employers file most.",
+                html.H1("H-1B Software Filings and Wages in 3D"),
+                html.P("Explore filings, pay, and employers by city.",
                        className="intro"),
-            ]),
-            html.Div([html.Span("THE DATA BEHIND THE VIEW", className="source-eyebrow"),
-                      html.Span("U.S. Department of Labor", className="source-name"),
-                      html.P(id="period-label"),
+            ], className="header-title"),
+            html.Div([html.Span("U.S. Department of Labor", className="source-name"), " · ",
+                      html.Span(id="period-label"), " · ",
                       html.A("Data & methodology", href="#methodology")], className="header-source"),
         ], className="page-header"),
         html.Details([

@@ -23,7 +23,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visibl
 h1, h2, h3, p {margin: 0;}
 h1, h2, h3, strong {font-weight: 600;}
 .app-shell {max-width: 1640px; margin: auto; padding: 0 40px 28px;}
-.top-nav {min-height: 88px; display: flex; align-items: center; justify-content: space-between; gap: 24px; border-bottom: 1px solid var(--line);}
+.top-nav {min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 24px; border-bottom: 1px solid var(--line);}
 .brand {display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--ink);}
 .brand strong {display: block; font-size: 21px; letter-spacing: -.045em;}
 .brand small {display: block; margin-top: 4px; color: var(--muted); font-size: 10px; letter-spacing: .12em;}
@@ -32,18 +32,16 @@ h1, h2, h3, strong {font-weight: 600;}
 .brand-mark i:nth-child(2) {height: 21px; background: #a4d2b5;}
 .brand-mark i:nth-child(3) {height: 15px;}
 .nav-links {display: flex; align-items: center; gap: 26px; font-size: 14px;}
-.nav-links a {text-decoration: none; color: var(--muted); padding: 32px 0;}
+.nav-links a {text-decoration: none; color: var(--muted); padding: 20px 0;}
 .nav-links .nav-active {color: var(--ink); box-shadow: 0 2px var(--blue); font-weight: 600;}
-.page-header {display: flex; justify-content: space-between; align-items: center; gap: 32px; padding: 35px 0 30px;}
-.eyebrow, .section-kicker, .source-eyebrow {font-size: 11px; font-weight: 600; letter-spacing: .13em; color: var(--blue);}
-.eyebrow {margin-bottom: 13px;}
-h1 {font-size: clamp(1.9rem, 3.15vw, 3.1rem); line-height: 1.13; letter-spacing: -.055em;}
-h1 span {font: italic 1.04em Georgia, "Times New Roman", serif; letter-spacing: -.035em; color: #527e68;}
-.intro {font-size: 16px; line-height: 1.65; margin-top: 15px; color: var(--muted); max-width: 560px;}
-.header-source {padding: 18px 20px; border: 1px solid var(--line); border-radius: 12px; background: #ffffffb0; font-size: 12px; line-height: 1.8; max-width: 340px;}
-.source-eyebrow {display: block; font-size: 10px; color: var(--muted); margin-bottom: 6px;}
-.source-name {display: block; font-size: 14px; font-weight: 600; color: var(--ink);}
-.header-source a {display: inline-block; margin-top: 7px; text-decoration-thickness: 1px;}
+.page-header {display: grid; gap: 6px; padding: 14px 0;}
+.header-title {display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px;}
+.section-kicker {font-size: 11px; font-weight: 600; letter-spacing: .13em; color: var(--blue);}
+h1 {font-size: 26px; line-height: 1.25; letter-spacing: -.035em;}
+.intro {font-size: 13px; line-height: 1.5; color: var(--muted);}
+.header-source {font-size: 12px; line-height: 1.6; color: var(--muted);}
+.source-name {font-weight: 600; color: var(--ink);}
+.header-source a {text-decoration-thickness: 1px;}
 .filter-drawer {background: var(--paper); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); margin-bottom: 14px;}
 .filter-drawer>summary {display: flex; align-items: center; gap: 16px; padding: 15px 20px; list-style: none;}
 .filter-drawer>summary::after, .map-settings>summary::after {content: "+"; margin-left: auto; color: var(--muted); font-size: 20px; font-weight: 400;}
@@ -133,13 +131,10 @@ footer {display: flex; justify-content: space-between; gap: 15px; border-top: 1p
   .map-controls>.filter-field {grid-column: 1 / -1;}
   .map-legend {grid-template-columns: 1fr; gap: 14px;}
   .map-badge {display: none;}
-  .header-source {max-width: 290px;}
 }
 @media (max-width: 850px) {
   .workspace {grid-template-columns: 1fr;}
   .metrics {grid-template-columns: 1fr 1fr; gap: 12px;}
-  .page-header {align-items: start;}
-  .header-source {max-width: 250px;}
   .map-controls {grid-template-columns: 1.4fr 1fr 1fr;}
   .map-controls>.filter-field {grid-column: auto;}
   .city-map {height: 520px;}
@@ -148,19 +143,16 @@ footer {display: flex; justify-content: space-between; gap: 15px; border-top: 1p
 }
 @media (max-width: 600px) {
   .app-shell {padding: 0 16px 22px;}
-  .top-nav {min-height: 74px;}
+  .top-nav {min-height: 60px;}
   .brand small {display: none;}
   .brand strong {font-size: 19px;}
   .brand-mark {width: 35px; height: 35px; padding-bottom: 8px;}
   .nav-links {gap: 14px; font-size: 14px;}
-  .nav-links a {padding-block: 26px;}
-  .page-header {padding: 27px 0 24px; flex-direction: column; gap: 18px;}
-  h1 {font-size: 32px;}
-  .eyebrow {font-size: 9px;}
-  .intro {font-size: 16px; margin-top: 12px;}
-  .header-source {max-width: none; width: 100%; padding: 12px 15px; font-size: 11px;}
-  .source-eyebrow {display: none;}
-  .header-source a {margin-top: 3px;}
+  .nav-links a {padding-block: 19px;}
+  .page-header {padding: 12px 0;}
+  h1 {font-size: 22px;}
+  .intro {display: none;}
+  .header-source {font-size: 11px;}
   .filter-drawer>summary {padding: 14px 16px; gap: 10px;}
   .filter-summary-hint {font-size: 11px;}
   .filter-bar {padding: 2px 16px 16px; grid-template-columns: 1fr;}
