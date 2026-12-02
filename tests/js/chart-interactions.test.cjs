@@ -5,6 +5,7 @@ const test = require('node:test');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../../src/h1b_explorer/assets/chart-interactions.js'), 'utf8');
 const context = {window: {}};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../src/h1b_explorer/assets/popup-position.js'), 'utf8'), context);
 vm.runInNewContext(source, context);
 const {focusPlan, pointFocus, placePopup} = context.window.h1bChartFocus;
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -55,6 +56,8 @@ test('floating details fit the viewport and never cover selected bars, boxes or 
     {viewport: {width: 385, height: 777}, marks: [{left: 25, right: 350, top: 650, bottom: 705}]},
     {viewport: {width: 385, height: 777}, marks: [{left: 210, right: 300, top: 30, bottom: 80},
       {left: 210, right: 330, top: 82, bottom: 100}]},
+    {viewport: {width: 1440, height: 900}, marks: [{left: 700, right: 770, top: 220, bottom: 550}]},
+    {viewport: {width: 351, height: 480}, marks: [{left: 150, right: 210, top: 60, bottom: 300}]},
   ];
   for (const {viewport, marks} of cases) {
     const card = placePopup(marks, viewport, {width: 300, height: 350});

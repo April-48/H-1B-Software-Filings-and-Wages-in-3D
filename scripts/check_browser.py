@@ -136,7 +136,8 @@ def run():
             return {x:r.x+p[0],y:r.y+p[1]};
         }""")
         page.mouse.move(point["x"], point["y"])
-        expect(page.locator("#map-inspector")).to_contain_text("Seattle, WA")
+        expect(page.locator("#map-hover-popup")).to_be_visible()
+        expect(page.locator("#map-hover-popup")).to_contain_text("Seattle, WA")
         page.mouse.click(point["x"], point["y"])
         expect(page.locator("#comparison-label")).to_contain_text("Seattle, WA")
         page.locator("#reset").click()

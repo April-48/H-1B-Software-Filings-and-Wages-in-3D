@@ -48,13 +48,15 @@ async function mountedMap() {
     getMapboxMap() {return {};}
   }
   const changes = [];
+  const previews = [];
   const controls = {setState() {}};
   const window = {devicePixelRatio: 1, addEventListener() {},
     deck: {DeckGL, GeoJsonLayer: Layer, ScatterplotLayer: Layer, ColumnLayer: Layer},
     maplibregl: {}, dash_clientside: {set_props(id, props) {changes.push({id, ...props});}},
     h1bBasemap: {mount: () => ({style() {}, needsFallback: () => false, bind() {}}),
       geometry: () => ({radius: 1, elevationScale: 1, markerRadius: 1, selectionRadius: 1})},
-    h1bCameraControls: {mount: () => controls}, h1bMapSurface: {mount: () => controls}};
+    h1bCameraControls: {mount: () => controls}, h1bMapSurface: {mount: () => controls},
+    h1bMapTooltip: {mount: () => ({show(city, column) {previews.push({city, column});}, hide() {}, destroy() {}})}};
   vm.runInNewContext(source, {window, document, URL, Intl, console,
     setTimeout(callback, delay) {const id = ++timerId; timers.set(id, {at: now + delay, callback}); return id;},
     clearTimeout(id) {timers.delete(id);},
@@ -70,7 +72,7 @@ async function mountedMap() {
     'us', 1, 1, 0, selected[0], selected[1]);
   };
   await update([]);
-  return {renderer, changes, cities, update, advance};
+  return {renderer, changes, cities, update, advance, previews};
 }
 
 test('double-click zoom has a forgiving interval and never toggles a city', async () => {
@@ -112,4 +114,16 @@ test('nearby double-clicks cancel only their own pick and retain independent cit
   advance(1000);
   assert.deepEqual(changes.filter(change => change.id === 'map-click').map(change => change.data.city_id),
     ['WA|SEATTLE']);
+});
+
+test('hover previews protect the column base and top without changing the comparison', async () => {
+  const {renderer, changes, cities, previews} = await mountedMap();
+  const viewport = {project: ([longitude, latitude, elevation]) => elevation ? [110, 100] : [100, 300]};
+  renderer.props.onHover({object: cities[0], x: 105, y: 200, viewport});
+  assert.equal(previews.length, 1);
+  assert.equal(previews[0].city.city_id, 'WA|SEATTLE');
+  assert.ok(previews[0].column.top < 100 && previews[0].column.bottom > 300);
+  renderer.props.onHover({object: cities[0], x: 109, y: 180, viewport});
+  assert.equal(previews.length, 2, 'position refreshes even while staying on the same column');
+  assert.equal(changes.filter(change => change.id === 'map-click').length, 0);
 });

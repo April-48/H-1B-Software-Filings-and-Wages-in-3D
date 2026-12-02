@@ -13,6 +13,9 @@ def test_app_factory_health_and_layout(repository):
     assert client.get("/assets/map-surface.css").status_code == 200
     assert client.get("/assets/chart-interactions.js").status_code == 200
     assert client.get("/assets/chart-interactions.css").status_code == 200
+    assert client.get("/assets/map-tooltip.js").status_code == 200
+    assert client.get("/assets/map-tooltip.css").status_code == 200
+    assert client.get("/assets/popup-position.js").status_code == 200
 
 
 def test_city_search_starts_empty_and_can_be_cleared(repository):

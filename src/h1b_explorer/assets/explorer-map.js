@@ -30,6 +30,8 @@
   let currentComparison = {rows: []};
   let focusedCityId = null;
   let hoverCityId = null;
+  let hoverInfo = null;
+  let mapTooltip = null;
   const usd = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0});
   const integer = new Intl.NumberFormat("en-US");
   const heightReferenceMeters = 1000000;
@@ -51,17 +53,24 @@
     return !active.size || active.has(city.city_id) ? [...city.color, 255] : [...contextColor];
   }
 
+  function clearHover(repaint = true) {
+    const hovered = hoverCityId;
+    hoverCityId = null;
+    hoverInfo = null;
+    if (mapTooltip) mapTooltip.hide();
+    if (hovered && repaint && instance && buildLayers) instance.setProps({layers: buildLayers()});
+  }
+
   function renderInspector() {
     const host = document.getElementById("map-inspector");
     if (!host) return;
-    const hovered = currentCities.find(city => city.city_id === hoverCityId);
     const comparisonRows = currentComparison.rows || [];
     host.dataset.comparing = String(Boolean(comparisonRows.length));
-    const rows = hovered ? [hovered] : currentCities.filter(city => city.selected);
+    const rows = currentCities.filter(city => city.selected);
     const header = document.createElement("div");
     header.className = "map-inspector-heading";
     const title = document.createElement("strong");
-    title.textContent = comparisonRows.length ? "2D city comparison" : hovered ? "Preview · click to select" : "Nothing selected";
+    title.textContent = comparisonRows.length ? "2D city comparison" : "Nothing selected";
     const clear = document.createElement("button");
     clear.type = "button";
     clear.textContent = "Clear cities";
@@ -142,7 +151,7 @@
       const note = document.createElement("p");
       note.className = "city-count-note";
       note.textContent = "Shared zero baseline · current employer/pay filters";
-      host.replaceChildren(header, chart, axis, summary, note, ...(hovered ? [body] : []));
+      host.replaceChildren(header, chart, axis, summary, note);
     } else host.replaceChildren(header, body);
   }
 
@@ -162,6 +171,7 @@
   }
 
   function setView(next) {
+    clearHover(false);
     currentView = {...currentView, ...next};
     currentView.pitch = Math.max(0, Math.min(80, currentView.pitch));
     currentView.zoom = Math.max(1, Math.min(18, currentView.zoom));
@@ -243,8 +253,8 @@
       currentComparison = payload.comparison || {rows: []};
       const previousFocus = focusedCityId;
       focusedCityId = cityB || cityA || null;
-      if (previousFocus !== focusedCityId) hoverCityId = null;
-      if (!data.some(city => city.city_id === hoverCityId)) hoverCityId = null;
+      if (previousFocus !== focusedCityId && hoverCityId !== focusedCityId) clearHover(false);
+      if (!data.some(city => city.city_id === hoverCityId)) clearHover(false);
       window.dash_clientside.set_props("street-city-a", {disabled: !data.some(city => city.city_id === cityA)});
       window.dash_clientside.set_props("street-city-b", {disabled: !data.some(city => city.city_id === cityB)});
       const mappedPair = cityA && cityB ? [cityA, cityB].map(id => data.find(city => city.city_id === id)).filter(Boolean) : [];
@@ -255,6 +265,25 @@
           if (instance) instance.setProps({mapStyle: basemap.style(), layers: buildLayers()});
         });
       }
+      const showHover = info => {
+        if (!mapTooltip) return;
+        const city = info.object;
+        const geometry = window.h1bBasemap.geometry(currentView, baseElevationScale);
+        const points = [];
+        if (info.viewport?.project) {
+          points.push(info.viewport.project([city.longitude, city.latitude, 0]),
+            info.viewport.project([city.longitude, city.latitude, city.cases * geometry.elevationScale]));
+        }
+        if (Number.isFinite(info.x) && Number.isFinite(info.y)) points.push([info.x, info.y]);
+        const visible = points.filter(point => point.every(Number.isFinite));
+        if (!visible.length) return mapTooltip.hide();
+        // Protect the complete projected column and its selection ring, rather
+        // than just the mouse position halfway up a tall or tilted column.
+        mapTooltip.show(city, {left: Math.min(...visible.map(point => point[0])) - 26,
+          right: Math.max(...visible.map(point => point[0])) + 26,
+          top: Math.min(...visible.map(point => point[1])) - 26,
+          bottom: Math.max(...visible.map(point => point[1])) + 26});
+      };
       buildLayers = () => {
         const geometry = window.h1bBasemap.geometry(currentView, baseElevationScale);
         const active = new Set(hoverCityId ? [hoverCityId] : selected.map(city => city.city_id));
@@ -266,7 +295,7 @@
         const selectionRing = {data: selected, getPosition: d => [d.longitude, d.latitude],
           filled: false, stroked: true, billboard: true, radiusUnits: "pixels", getRadius: 18,
           radiusMinPixels: 18, radiusMaxPixels: 18,
-          lineWidthUnits: "pixels", pickable: false,
+          lineWidthUnits: "pixels", pickable: true,
           parameters: {depthCompare: "always", depthWriteEnabled: false}};
         return [
           basemap.needsFallback() && new deck.GeoJsonLayer({id: "states", data: geography, pickable: false,
@@ -300,13 +329,18 @@
           click: {interval: 0}
         },
         onViewStateChange: ({viewState}) => setView(viewState),
+        onInteractionStateChange: ({isDragging}) => { if (isDragging) clearHover(); },
         getTooltip: null,
-        onHover: ({object}) => {
+        onHover: info => {
+          const {object} = info;
           const next = object?.city_id || null;
-          if (next === hoverCityId) return;
-          hoverCityId = next;
-          instance.setProps({layers: buildLayers()});
-          renderInspector();
+          hoverInfo = object ? info : null;
+          if (next !== hoverCityId) {
+            hoverCityId = next;
+            instance.setProps({layers: buildLayers()});
+          }
+          if (object) showHover(info);
+          else if (mapTooltip) mapTooltip.hide();
         },
         onClick: ({object}, event) => {
           // deck.gl sends both recognized click and dblclick events here.
@@ -329,6 +363,7 @@
         getCursor: ({isDragging, isHovering}) => isDragging ? "grabbing" : (isHovering ? "pointer" : "grab")
       };
       if (!instance || previousCamera !== camera || previousDataset !== payload.dataset_id || previousReset !== reset) {
+        clearHover(false);
         currentView = defaultView(camera, container);
         if (previousDataset !== payload.dataset_id || previousReset !== reset) dragMode = "pan";
         props.controller = controllerOptions();
@@ -338,10 +373,12 @@
         : trigger.includes("street-city-b.n_clicks") ? cityB : null;
       const streetCity = data.find(city => city.city_id === streetTarget);
       if (streetCity) {
+        clearHover(false);
         currentView = {...currentView, longitude: streetCity.longitude, latitude: streetCity.latitude,
           zoom: 14, pitch: 55, bearing: 0};
       }
       if (trigger.includes("view-city-pair.n_clicks") && mappedPair.length === 2) {
+        clearHover(false);
         const [first, second] = mappedPair;
         // Unwrap the shorter arc for places on opposite sides of the date line.
         const secondLongitude = first.longitude + ((second.longitude - first.longitude + 540) % 360) - 180;
@@ -364,6 +401,11 @@
         basemap.bind(instance.getMapboxMap());
       } else {
         instance.setProps(props);
+      }
+      if (!mapTooltip) mapTooltip = window.h1bMapTooltip.mount(document.getElementById("map-stage"), container, clearHover);
+      if (hoverInfo && hoverCityId) {
+        const city = data.find(city => city.city_id === hoverCityId);
+        if (city) showHover({...hoverInfo, object: city});
       }
       previousCamera = camera;
       previousDataset = payload.dataset_id;
@@ -399,6 +441,7 @@
     cancelPendingPicks();
     if (resizeObserver) resizeObserver.disconnect();
     if (surfaceControls) surfaceControls.destroy();
+    if (mapTooltip) mapTooltip.destroy();
     if (instance) instance.finalize();
   });
 })();

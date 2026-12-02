@@ -1,0 +1,13 @@
+.map-hover-popup {position: absolute; z-index: 20; box-sizing: border-box; width: 264px; padding: 12px 14px; border: 1px solid #94a3b8; border-radius: 10px; background: #fff; color: var(--ink); box-shadow: 0 6px 24px #0f172a30; pointer-events: none; overflow: hidden; line-height: 1.4;}
+.map-hover-popup[hidden] {display: none !important;}
+.map-hover-title {display: block; font-size: 15px; overflow-wrap: anywhere;}
+.map-hover-state {font-size: 11px; color: var(--muted); margin-top: 3px;}
+.map-hover-metrics {display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: baseline; gap: 7px 12px; margin: 10px 0 0; font-size: 12px;}
+.map-hover-metrics dt {color: var(--muted);}
+.map-hover-metrics dd {margin: 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums;}
+.map-hover-note {font-size: 10px; color: var(--muted); margin-top: 9px;}
+.map-hover-compact {padding: 8px 10px;}
+.map-hover-compact .map-hover-state, .map-hover-compact .map-hover-note {display: none;}
+.map-hover-compact .map-hover-note[data-small-sample="true"] {display: block;}
+.map-hover-narrow .map-hover-metrics {display: block;}
+.map-hover-narrow .map-hover-metrics dt {margin-top: 6px;}
