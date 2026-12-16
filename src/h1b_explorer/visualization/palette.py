@@ -2,7 +2,9 @@
 
 from plotly.colors import get_colorscale
 
-SERIES = ("#0072B2", "#D55E00")
+SERIES = ("#0072B2", "#D55E00", "#009E73", "#CC79A7")
+LEVEL_SCALE = [[0, "#faf7fc"], [.25, "#ddd2e9"], [.5, "#b49acb"], [.75, "#80549f"], [1, "#4b1d6b"]]
+UNKNOWN_SCALE = [[0, "#e5e7eb"], [1, "#e5e7eb"]]
 # Retain Viridis's ordered blue-to-teal-to-gold segment. Rebase its stops
 # without changing salary cutoffs, percentage domains or any data values.
 _VIRIDIS = get_colorscale("Viridis")[2:]
@@ -24,4 +26,7 @@ def gradient():
 
 def css_variables():
     return {"--series-one": SERIES[0], "--series-two": SERIES[1],
-            "--quantity-gradient": gradient(), "--chart-context": CONTEXT}
+            "--series-three": SERIES[2], "--series-four": SERIES[3],
+            "--quantity-gradient": gradient(), "--chart-context": CONTEXT,
+            "--level-gradient": "linear-gradient(to right, " + ", ".join(
+                f"{color} {stop * 100:g}%" for stop, color in LEVEL_SCALE) + ")"}

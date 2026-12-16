@@ -12,19 +12,24 @@ def field(label, control, class_name=""):
 
 
 def chart_panel(title: str, subtitle: str, graph_id: str, caption: str):
-    heights = {"employer-chart": 310, "wage-chart": 280, "level-chart": 185}
+    heights = {"employer-chart": 390, "wage-chart": 320, "level-chart": 245}
     controls = [dcc.RadioItems(id="wage-range", value="focus", inline=True,
                 options=[{"label": "Focused wage range", "value": "focus"},
                          {"label": "Full range with extremes", "value": "full"}],
                 className="wage-range-control")] if graph_id == "wage-chart" else []
+    if graph_id == "level-chart":
+        controls = [dcc.RadioItems(id="level-basis", value="all", inline=True,
+                    options=[{"label": "All cases · retain N/A", "value": "all"},
+                             {"label": "Known levels only", "value": "known"}], className="wage-range-control")]
     legend = [html.Div([
         html.Span("Share of cases", className="level-legend-title"),
         html.Div([html.Div(className="level-gradient"),
                   html.Div([html.Span("0%"), html.Span("50%"), html.Span("100%")],
                            className="level-legend-labels")]),
-    ], className="level-color-legend", **{"aria-label": "Color scale: dark blue at 0%, teal in the middle, gold at 100%."})] if graph_id == "level-chart" else []
+        html.Span("N/A = missing/unrecognized · neutral gray", className="unknown-key"),
+    ], className="level-color-legend", **{"aria-label": "Sequential white-to-purple share scale; N/A is gray and is not a wage level."})] if graph_id == "level-chart" else []
     return html.Section([
-        html.Div([html.H3(title), html.Span(subtitle, className="panel-subtitle")],
+        html.Div([html.H2(title), html.Span(subtitle, className="panel-subtitle")],
                  className="panel-heading"),
         *controls,
         *legend,
@@ -44,7 +49,93 @@ def chart_panel(title: str, subtitle: str, graph_id: str, caption: str):
         ], id=f"{graph_id}-popup", className="plot-detail-popup", hidden=True,
             role="dialog", **{"aria-label": f"{title} details"}),
         html.P(caption, className="chart-caption"),
+        html.Div(id="level-quality", className="quality-note", role="status") if graph_id == "level-chart" else None,
     ], className="panel chart-panel")
+
+
+def city_scatter():
+    return html.Section([
+        html.Div([
+            html.H2("Filings vs. reported pay"),
+            html.Label(["Minimum cases", dcc.Dropdown(id="scatter-min", value=100,
+                        options=[{"label": str(n), "value": n} for n in (1, 10, 50, 100, 500)],
+                        clearable=False, searchable=False)], className="scatter-min"),
+        ], className="panel-heading"),
+        html.P(id="scatter-note", className="subnote"),
+        dcc.Graph(id="city-scatter", config=GRAPH_CONFIG, responsive=True, style={"height": "315px"}),
+        html.P("Select a dot to add or remove a city. Dotted lines show the medians across eligible cities.",
+               className="chart-caption"),
+    ], className="scatter-panel")
+
+
+def employer_analysis():
+    return [
+        chart_panel("Top employers by filings", "Up to 10 legal names", "employer-chart",
+                    "The ranking combines the selected cities. Select a bar to see the full employer name and filter its filings."),
+        html.Section([
+            html.Div([html.H2("How concentrated are filings?")], className="panel-heading"),
+            dcc.RadioItems(id="concentration-basis", value="share", inline=True,
+                           options=[{"label": "Share", "value": "share"}, {"label": "Cases", "value": "count"}],
+                           className="wage-range-control"),
+            dcc.Graph(id="concentration-chart", config=GRAPH_CONFIG, responsive=True, style={"height": "240px"}),
+            html.Div(id="concentration-note", className="concentration-note"),
+            html.P("Each city has its own ranking. Related legal names count separately, so these shares "
+                   "do not measure parent company groups.", className="chart-caption entity-scope-note"),
+        ], className="concentration-panel"),
+    ]
+
+
+def comparison_workspace():
+    # Every graph stays mounted so one ordered selection drives even the hidden views.
+    views = [
+        ("cities", "Cities", [city_scatter()]),
+        ("employers", "Employers", employer_analysis()),
+        ("pay", "Pay", [chart_panel(
+            "Reported annual pay", "USD per year", "wage-chart",
+            "Boxes show the middle 50% of reported lower bounds. Full range includes extreme values. "
+            "Each group shows up to 200 outlier dots.")]),
+        ("levels", "Wage levels", [chart_panel(
+            "LCA wage levels", "Share of filings", "level-chart",
+            "N/A marks missing or unrecognized levels. The LCA data do not show the wage level used for lottery registration.")]),
+    ]
+    tabs, panels = [], []
+    for i, (name, label, children) in enumerate(views):
+        tab_id, panel_id = f"tab-{name}", f"view-{name}"
+        tabs.append(html.Button(label, id=tab_id, type="button", role="tab", tabIndex=0 if i == 0 else -1,
+                                **{"aria-selected": "true" if i == 0 else "false", "aria-controls": panel_id}))
+        panels.append(html.Div(children, id=panel_id, role="tabpanel", hidden=i != 0,
+                               **{"aria-labelledby": tab_id}))
+    return html.Section([
+        html.Div([
+            html.Div(tabs, className="analysis-tabs", role="tablist", **{"aria-label": "Compare cities, employers and pay"}),
+            html.Div(id="comparison-label", className="comparison-label", role="status"),
+            *panels,
+        ], className="panel analysis-panel"),
+        html.Section([
+            html.Div([html.H2(id="city-summary-title"),
+                      html.Button("Clear cities", id="clear-cities", n_clicks=0,
+                                  disabled=True, type="button")], className="panel-heading"),
+            html.Div(id="city-detail", className="city-detail"),
+        ], className="panel city-summary"),
+    ], id="comparison-workspace", className="comparison-panels", **{"aria-label": "Linked analysis"})
+
+
+def advanced_analysis():
+    return html.Details([
+        html.Summary([
+            html.Strong("Advanced analysis"),
+            html.Span("Wage range sensitivity", className="analysis-topic"),
+            html.Span(id="sensitivity-title"),
+        ]),
+        html.Div([
+            html.P("Compare all filings with those reporting both endpoints. For that same subset, "
+                   "compare the medians of the lower bound, midpoint and upper bound.", className="chart-caption"),
+            dcc.Graph(id="sensitivity-chart", config=GRAPH_CONFIG, responsive=True, style={"height": "260px"}),
+            html.Div(id="sensitivity-note", className="range-details", role="status"),
+            html.P("Coverage is the share of filings with both endpoints. A small subset may differ from the full sample. "
+                   "Each midpoint uses one filing’s range. Actual compensation is unknown.", className="chart-caption"),
+        ], className="sensitivity-body"),
+    ], id="advanced-analysis", className="panel sensitivity-panel")
 
 
 def build_layout(repository: Repository, default_dataset: str):
@@ -59,32 +150,26 @@ def build_layout(repository: Repository, default_dataset: str):
     dataset = default_dataset if default_dataset in repository.snapshots else datasets[0]["value"]
     return html.Main([
         dcc.Store(id="selection", data=[]), dcc.Store(id="map-click"),
+        dcc.Store(id="city-catalog", data=[]), dcc.Store(id="rank-pick"),
+        dcc.Store(id="view-ready", data=None), dcc.Store(id="view-command"),
         dcc.Store(id="map-data"), html.Div(id="map-sink", hidden=True),
         html.Nav([
             html.A([html.Span([html.I(), html.I(), html.I()], className="brand-mark",
                               **{"aria-hidden": "true"}),
                     html.Span([html.Strong("H-1B Atlas"), html.Small("SOFTWARE FILINGS · UNITED STATES")])],
                    href="#", className="brand"),
-            html.Div([html.A("Explorer", href="#explorer", className="nav-active"),
-                      html.A("About the data", href="#methodology")], className="nav-links"),
+            html.H1("Software developer filings & reported pay"),
+            html.Div([html.Span("U.S. Department of Labor · "), html.Span(id="period-label"),
+                      html.A("About the data", href="#methodology")], className="header-source"),
         ], className="top-nav", **{"aria-label": "Main navigation"}),
-        html.Header([
-            html.Div([
-                html.H1("H-1B Software Filings and Wages in 3D"),
-                html.P("Explore filings, pay, and employers by city.",
-                       className="intro"),
-            ], className="header-title"),
-            html.Div([html.Span("U.S. Department of Labor", className="source-name"), " · ",
-                      html.Span(id="period-label"), " · ",
-                      html.A("Data & methodology", href="#methodology")], className="header-source"),
-        ], className="page-header"),
+        html.Div([
         html.Details([
             html.Summary([html.Span("Filter data", className="filter-summary-title"),
                           html.Span("Employer & annual pay", className="filter-summary-hint")]),
             html.Section([
             field("Disclosure snapshot", dcc.Dropdown(id="dataset", options=datasets,
                   value=dataset, clearable=False)),
-            field("Employer", dcc.Dropdown(id="employer", placeholder="All employers",
+            field("Employer · snapshot totals", dcc.Dropdown(id="employer", placeholder="All employers",
                   searchable=True, options=[], value=None)),
             html.Div([html.Label("Annual pay lower bound (USD)"), html.Div([
                 html.Label("Minimum annual pay", htmlFor="wage-min", className="sr-only"),
@@ -93,57 +178,64 @@ def build_layout(repository: Repository, default_dataset: str):
                 html.Label("Maximum annual pay", htmlFor="wage-max", className="sr-only"),
                 dcc.Input(id="wage-max", type="number", min=0, placeholder="Max", debounce=True),
             ], className="wage-inputs")], className="filter-field"),
-            html.Button("Reset", id="reset", n_clicks=0, className="reset-button"),
+
             ], className="filter-bar", **{"aria-label": "Explorer filters"}),
         ], id="explorer-filters", className="filter-drawer"),
+        html.Div([
+            html.Span("All employers · Any annual pay", id="active-filter-summary"),
+            html.Button("Clear employer", id="clear-employer", n_clicks=0, hidden=True, type="button"),
+            html.Button("Clear pay range", id="clear-pay", n_clicks=0, hidden=True, type="button"),
+            html.Button("Reset", id="reset", n_clicks=0, className="reset-button"),
+        ], className="active-filters", **{"aria-label": "Active data filters"}),
+        ], className="filter-strip"),
         html.Div(id="query-error", className="query-error", role="alert"),
+        html.Div([
+            html.Strong("Compare"),
+            html.Div([
+                html.Button("NYC vs Seattle", id="demo-cities", n_clicks=0, type="button", disabled=True),
+                html.Button("Google · NYC vs Seattle", id="demo-google", n_clicks=0, type="button", disabled=True),
+                html.Button("Four-city comparison", id="demo-national", n_clicks=0, type="button", disabled=True),
+                html.Button("Seattle vs Bellevue", id="demo-nearby", n_clicks=0, type="button", disabled=True),
+                html.Span("3D regions", className="demo-label"),
+                html.Button("Bay Area", id="demo-bay", n_clicks=0, type="button", disabled=True),
+                html.Button("Greater Seattle", id="demo-sound", n_clicks=0, type="button", disabled=True),
+                html.Button("New York area", id="demo-east", n_clicks=0, type="button", disabled=True),
+            ], className="example-actions"),
+        ], className="exploration-guide"),
         dcc.Loading(type="circle", delay_show=350, children=[
-            html.Section(id="metrics", className="metrics", **{"aria-label": "Current filter totals"}),
+            html.Div([html.Strong("National totals"), html.Section(id="metrics", className="metrics",
+                     **{"aria-label": "National totals under current employer and pay filters"})],
+                     className="national-strip"),
+            html.Div(id="view-insights", className="lead-insight", role="status"),
+            html.Div(id="selection-message", className="selection-message", role="status"),
             html.Div([
                 html.Section([
-                    html.Div([html.Div([html.P("GEOGRAPHIC EXPLORER", className="section-kicker"),
-                                        html.H2("Where are employers filing?"),
-                                        html.P("Height shows cases. Color shows median reported annual pay.")]),
-                              html.Span("Interactive 3D map", className="map-badge")],
+                    html.Div([html.H2("Where are employers filing?"),
+                              html.Div(id="coverage-note", className="coverage-note", role="status")],
                              className="panel-heading map-heading"),
-                    html.Div([
-                        html.Div([html.Strong("Compare cities"), html.Div([
-                            html.Button("Show both", id="view-city-pair", n_clicks=0,
-                                        disabled=True, type="button"),
-                            html.Button("Clear both", id="clear-cities", n_clicks=0,
-                                        disabled=True, type="button"),
-                        ], className="city-comparison-actions")], className="city-comparison-heading"),
-                        html.P("Search City A, then City B. The map and charts compare them automatically.",
-                               className="city-comparison-hint"),
+                    html.Details([
+                        html.Summary("Discover cities · rankings"),
                         html.Div([
-                            html.Div([
-                                html.Label([html.Span("A", className="city-slot-badge", **{"aria-hidden": "true"}), "City A"], htmlFor="city-a"),
-                                dcc.Dropdown(id="city-a", options=[], value=None,
-                                             searchable=True, clearable=True,
-                                             placeholder="Search first city"),
-                                html.Button("Zoom to City A", id="street-city-a", n_clicks=0,
-                                            disabled=True, type="button"),
-                            ], className="city-comparison-slot city-slot-a"),
-                            html.Div([
-                                html.Label([html.Span("B", className="city-slot-badge", **{"aria-hidden": "true"}), "City B"], htmlFor="city-b"),
-                                dcc.Dropdown(id="city-b", options=[], value=None,
-                                             searchable=True, clearable=True, disabled=True,
-                                             placeholder="Choose City A first"),
-                                html.Button("Zoom to City B", id="street-city-b", n_clicks=0,
-                                            disabled=True, type="button"),
-                            ], className="city-comparison-slot city-slot-b"),
-                        ], className="city-comparison-inputs"),
-                        html.Div(id="selection-message", className="selection-message", role="status"),
-                    ], id="map-city-shortcuts", className="map-city-shortcuts"),
+                            field("Rank by", dcc.Dropdown(id="city-rank-order", value="cases", clearable=False,
+                                  options=[{"label": "Filing count", "value": "cases"},
+                                           {"label": "Median annual pay", "value": "pay"}])),
+                            field("Minimum cases", dcc.Dropdown(id="city-rank-min", value=10, clearable=False,
+                                  options=[{"label": str(n), "value": n} for n in (1, 10, 50, 100)])),
+                        ], className="city-ranking-controls"),
+                        html.Div(id="city-ranking-results", className="city-ranking-results"),
+                        html.P("Pay is a disclosed lower bound, without cost-of-living or employer-mix adjustment. n < 10 is a small sample.",
+                               className="ranking-note"),
+                    ], className="city-discovery"),
+
                     html.Details([
                         html.Summary("Map settings"),
                     html.Div([
                         field("View", dcc.Dropdown(id="camera", value="us", clearable=False,
                               options=[{"label": label, "value": key} for key, label in [
-                                  ("us", "Continental U.S. · 3D"), ("flat", "Continental U.S. · top down"),
+                                  ("us", "Continental U.S."), ("flat", "Continental U.S. · 2D"),
                                   ("west", "West Coast"), ("east", "Northeast"),
                                   ("alaska", "Alaska"), ("hawaii", "Hawaii"), ("territories", "Puerto Rico")]])),
-                        html.Div([html.Label("Column height · linear scale"), dcc.Slider(id="height-scale", min=.3,
+                        html.Div([html.Label("3D column height · linear scale"), dcc.Slider(id="height-scale", min=.3,
                                  max=3, step=.1, value=1, marks={.3: "0.3×", 1: "1×", 2: "2×", 3: "3×"},
                                  tooltip={"placement": "bottom"})], className="height-field"),
                         html.Div([html.Label("Opacity"), dcc.Slider(id="map-opacity", min=.3,
@@ -156,39 +248,30 @@ def build_layout(repository: Repository, default_dataset: str):
                              **{"data-style-url": repository.settings.map_style_url}),
                     ], id="map-settings", className="map-settings"),
                     html.Div([
-                        html.Div(id="map-overlay-controls", className="map-overlay-controls",
-                                 role="group", **{"aria-label": "Map toolbar"}),
-                        html.Div(id="city-map", className="city-map", role="region",
-                                 **{"aria-label": "Interactive 3D US city map. Drag to move; Shift-drag to rotate; double-click to zoom in."}),
+                        html.Div([
+                            html.Div(id="map-overlay-controls", className="map-overlay-controls",
+                                     role="group", **{"aria-label": "Map toolbar"}),
+                            html.Div([
+                                html.Div([html.Strong("Median annual pay · lower bound"),
+                                          html.Div(className="salary-gradient"),
+                                          html.Div(id="color-labels", className="color-labels")]),
+                                html.Div(id="count-key", className="count-key"),
+                            ], className="map-legend"),
+                        ], className="map-toolbar"),
+                        html.Div([
+                            html.Aside(id="city-browser-host", className="city-browser-host"),
+                            html.Div(id="city-map", className="city-map", role="region",
+                                     **{"aria-label": "Interactive US city map. Drag to move; choose 3D for rotation; use plus and minus to zoom."}),
+                        ], className="map-browse-body"),
                         html.Div(id="map-inspector", className="map-inspector", role="status"),
                     ], id="map-stage", className="map-stage"),
-                    html.P("Choose City A and City B above to compare, or click columns as a shortcut. Double-click to zoom; drag to move. Fullscreen expands the map panel. City points are representative locations, not exact worksite addresses.",
-                           className="map-detail-note"),
-                    html.Div([html.Div([html.Span("Median reported annual pay"),
-                                       html.Div(className="salary-gradient"),
-                                       html.Div(id="color-labels", className="color-labels")]),
-                              html.P("Heights stay proportional to cases; display size adapts to zoom and stays fixed across data filters. Salary colors use the baseline 5th–95th percentiles. Hover shows exact values.")],
-                             className="map-legend"),
-                    html.Div(id="coverage-note", className="coverage-note"),
-                    html.Div(id="city-detail", className="city-detail"),
+                    html.P("State and city marks use mapped cases. Comparisons retain unlocated filings. "
+                           "Points represent places, not worksites. Colors saturate at the 5th and 95th percentiles "
+                           "of baseline city medians.", className="map-detail-note"),
                 ], id="explorer", className="panel map-panel"),
-                html.Div([
-                    html.Div(id="comparison-label", className="comparison-label", role="status"),
-                    chart_panel("Employers by filing volume", "Top 10 · unique cases", "employer-chart",
-                                "Hover for details; click to keep the floating window and highlight. Other bars fade. The window avoids the selected bars."),
-                    chart_panel("Reported annual pay", "Distribution · USD/year", "wage-chart",
-                                "Boxes use all cases. Focus uses a shared whisker-based axis; full range includes extremes. Up to 200 outlier dots per group. Extreme reported values can reflect filing errors."),
-                    chart_panel("LCA wage-level composition", "Share within each group", "level-chart",
-                                "N/A includes unavailable or unrecognized levels and stays in the denominator. These are LCA wage levels."),
-                ], className="comparison-panels"),
+                comparison_workspace(),
             ], className="workspace"),
-            html.Section([
-                html.Div([html.P("BEYOND THE MAP", className="section-kicker"),
-                          html.H2("Read the current view"),
-                          html.P("Findings from the current filters and comparison, with their scope shown.")],
-                         className="insights-heading"),
-                html.Div(id="view-insights", className="insight-grid", role="status"),
-            ], className="insights-section"),
+            advanced_analysis(),
         ]),
         html.Section([
             html.Div([html.H2("Read the filings in context"),
@@ -196,6 +279,6 @@ def build_layout(repository: Repository, default_dataset: str):
             html.Details([html.Summary("Sources, cohort definition & data quality"),
                           html.Div(id="methodology-content")], id="methodology"),
         ], className="methodology-section"),
-        html.Footer([html.Span("H-1B Software Filings and Wages in 3D"),
+        html.Footer([html.Span("H-1B Software Filings & Reported Wages"),
                      html.Span("Information Visualization · NYU Tandon")]),
     ], className="app-shell", style=css_variables())

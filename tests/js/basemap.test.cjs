@@ -7,7 +7,7 @@ const source = fs.readFileSync(path.join(__dirname, '../../src/h1b_explorer/asse
 
 function load(search = '') {
   const nodes = [];
-  const document = {createElement: tag => {
+  const document = {getElementById: id => nodes.find(node => node.id === id), createElement: tag => {
     const node = {tag, dataset: {}, handlers: {}, children: [],
       append(...children) {this.children.push(...children);},
       setAttribute() {},
@@ -38,7 +38,7 @@ test('street columns retain readable pixel sizes and one linear count scale', ()
 });
 
 test('vector style, readiness, provider failure and offline toggles keep local fallback usable', () => {
-  const {api, nodes} = load();
+  const {api, nodes} = load('?basemap=streets');
   let changes = 0;
   const map = api.mount({dataset: {styleUrl: 'https://example.test/style.json'}, replaceChildren() {}}, () => changes++);
   const handlers = {};
@@ -56,13 +56,13 @@ test('vector style, readiness, provider failure and offline toggles keep local f
   handlers.idle();
   assert.equal(map.needsFallback(), false);
   const checkbox = nodes.find(n => n.id === 'map-street-detail');
-  checkbox.checked = false;
+  checkbox.value = 'offline';
   checkbox.handlers.change();
   assert.equal(map.needsFallback(), true);
   assert.equal(Object.keys(map.style().sources).length, 0);
   handlers.idle(); // offline must not accidentally become online/ready
   assert.equal(nodes.find(n => n.id === 'map-basemap-status').dataset.state, 'offline');
-  checkbox.checked = true;
+  checkbox.value = 'streets';
   checkbox.handlers.change();
   assert.equal(map.style(), 'https://example.test/style.json');
   handlers.idle();
@@ -78,4 +78,28 @@ test('offline entry point has no remote sources, sprites or glyphs', () => {
   assert.equal(map.style().sprite, undefined);
   assert.equal(map.needsFallback(), true);
   assert.equal(nodes.find(n => n.id === 'map-basemap-status').dataset.state, 'offline');
+});
+
+test('automatic detail keeps national overview local and loads streets at city zoom', () => {
+  const {api} = load();
+  let changes = 0;
+  const map = api.mount({dataset: {styleUrl: 'https://example.test/style.json'}, replaceChildren() {}}, () => changes++);
+  assert.equal(Object.keys(map.style().sources).length, 0);
+  map.setView({zoom: 5.9});
+  assert.equal(changes, 0);
+  map.setView({zoom: 6});
+  assert.equal(map.style(), 'https://example.test/style.json');
+  assert.equal(changes, 1);
+  map.setView({zoom: 14});
+  assert.equal(changes, 1, 'panning/zooming within street mode never reloads the style');
+  map.setView({zoom: 4});
+  assert.equal(Object.keys(map.style().sources).length, 0);
+  assert.equal(changes, 2);
+});
+
+test('explicit offline mode stays offline even at street zoom', () => {
+  const {api} = load('?basemap=offline');
+  const map = api.mount({dataset: {styleUrl: 'https://example.test/style.json'}, replaceChildren() {}}, () => {});
+  map.setView({zoom: 18});
+  assert.equal(Object.keys(map.style().sources).length, 0);
 });

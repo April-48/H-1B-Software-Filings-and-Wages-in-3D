@@ -1,0 +1,24 @@
+{
+  "dataset": "fy2026-q3",
+  "original_snapshot": "data/enriched/fy2026-q3",
+  "revised_snapshot": "data/geocoded/fy2026-q3",
+  "original_sha256": "add74c68f6e8e16ef942fe4e8a7657e0293a1e69902844ea4456b09b1fcfb7f3",
+  "revised_sha256": "ea90a4b3b5783fa0a59b0324a2e538c31dddcaa5effc297435ae27165b4f97f9",
+  "source_receipts_unchanged": true,
+  "cases": 111508,
+  "unique_case_ids": 111508,
+  "changed_non_geographic_records": 0,
+  "changed_geographic_records": 2599,
+  "previously_located_points_moved": 0,
+  "mountain_view_source_counties": {
+    "SANTA CLARA": 2599,
+    "CONTRA COSTA": 2,
+    "KINGS": 1,
+    "ALAMEDA": 1
+  },
+  "mountain_view_total": 2603,
+  "mountain_view_mapped": 2599,
+  "mountain_view_unmapped": 4,
+  "census_place_geoid": "0649670",
+  "resolution_rule": "city/state plus reviewed worksite county; other counties remain unresolved"
+}

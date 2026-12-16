@@ -23,6 +23,7 @@ def main(argv=None):
     prepare.add_argument("--source", type=Path, action="append", help="Repeat for each source file; defaults to Q1 through selected quarter")
     prepare.add_argument("--gazetteer", type=Path, default=PROJECT_ROOT / "data/raw/2025_Gaz_place_national.zip")
     prepare.add_argument("--aliases", type=Path, default=PROJECT_ROOT / "config/city_aliases.csv")
+    prepare.add_argument("--place-overrides", type=Path, default=PROJECT_ROOT / "config/city_place_overrides.csv")
     prepare.add_argument("--output", type=Path)
     sub.add_parser("inspect", help="Print snapshot metadata and data coverage")
     args = parser.parse_args(argv)
@@ -30,7 +31,8 @@ def main(argv=None):
     try:
         if args.command == "serve":
             from h1b_explorer.web.app import create_app
-            create_app().run(host=args.host, port=args.port, debug=args.debug)
+            # Keep the development overlay off the charts while retaining hot reload.
+            create_app().run(host=args.host, port=args.port, debug=args.debug, dev_tools_ui=False)
         elif args.command == "download":
             from h1b_explorer.data.download import GAZETTEER_URL, download_file, source_url
             spec = DatasetSpec.parse(args.dataset)
@@ -49,7 +51,7 @@ def main(argv=None):
             source = args.source or [PROJECT_ROOT / f"data/raw/LCA_Disclosure_Data_FY{spec.fiscal_year}_Q{q}.xlsx"
                                      for q in range(1, spec.quarter + 1)]
             output = args.output or Settings.from_env().data_dir / spec.dataset_id
-            print(json.dumps(prepare_dataset(source, args.gazetteer, output, spec, args.aliases), indent=2))
+            print(json.dumps(prepare_dataset(source, args.gazetteer, output, spec, args.aliases, args.place_overrides), indent=2))
         else:
             from h1b_explorer.data.repository import Repository
             repo = Repository(Settings.from_env())

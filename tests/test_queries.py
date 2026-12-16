@@ -59,9 +59,10 @@ def test_map_scales_stay_fixed_and_only_aggregates_cross_boundary(repository):
 
 
 def test_selection_limits_and_bad_inputs():
-    assert toggle_city(["a", "b"], "c")[0] == ["a", "b"]
+    assert toggle_city(["a", "b"], "c")[0] == ["a", "b", "c"]
+    assert toggle_city(["a", "b", "c", "d"], "e")[0] == ["a", "b", "c", "d"]
     assert toggle_city(["a", "b"], "a")[0] == ["b"]
-    for args in ({"cities": ("a", "b", "c")}, {"wage_min": 10, "wage_max": 1},
+    for args in ({"cities": ("a", "b", "c", "d", "e")}, {"wage_min": 10, "wage_max": 1},
                  {"wage_min": float("nan")}, {"wage_max": float("inf")}):
         with pytest.raises(ValueError):
             Filters(**args)

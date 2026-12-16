@@ -5,41 +5,64 @@
 
   function mount(host, onChange) {
     const styleUrl = host.dataset.styleUrl;
-    let enabled = new URLSearchParams(window.location.search).get("basemap") !== "offline";
+    const requested = new URLSearchParams(window.location.search).get("basemap");
+    let mode = requested === "offline" ? "offline" : requested === "streets" ? "streets" : "auto";
+    let zoom = 3;
+    let enabled = mode === "streets";
     let hadError = false;
     let loaded = false;
     const label = document.createElement("label");
     label.className = "street-detail-toggle";
-    const toggle = document.createElement("input");
-    toggle.type = "checkbox";
+    const toggle = document.createElement("select");
     toggle.id = "map-street-detail";
-    toggle.checked = enabled;
+    toggle.setAttribute("aria-label", "Map street detail");
+    for (const [value, text] of [["auto", "Auto · streets on zoom"], ["streets", "Always show streets"], ["offline", "Offline · state outlines"]]) {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = text;
+      toggle.append(option);
+    }
+    toggle.value = mode;
     const title = document.createElement("span");
-    title.textContent = "Vector streets (online)";
-    label.append(toggle, title);
+    title.textContent = "Basemap detail";
+    label.append(title, toggle);
     const status = document.createElement("span");
     status.id = "map-basemap-status";
     status.setAttribute("role", "status");
     host.replaceChildren(label, status);
 
     function showStatus() {
-      const text = !enabled ? "Offline state map" : hadError
-        ? "Some street detail could not load. Toggle to retry; local columns remain available."
+      const text = !enabled ? mode === "auto" ? "Overview · streets appear at zoom 6+" : "Offline state map" : hadError
+        ? "Some street detail could not load. Toggle to retry; local data marks remain available."
         : loaded ? "Vector roads and labels · sharp at every zoom"
         : "Loading vector streets…";
       if (status.textContent !== text) status.textContent = text;
       status.dataset.state = !enabled ? "offline" : hadError ? "partial" : loaded ? "ready" : "loading";
+      const toolbar = document.getElementById("map-detail-status");
+      if (toolbar) {
+        toolbar.textContent = !enabled ? mode === "auto" ? "Auto streets · zoom in" : "Offline map"
+          : hadError ? "Street detail unavailable" : loaded ? "Street detail on" : "Loading street detail…";
+        toolbar.dataset.state = status.dataset.state;
+      }
     }
-    toggle.addEventListener("change", () => {
-      enabled = toggle.checked;
+    function sync() {
+      const next = mode === "streets" || (mode === "auto" && zoom >= 6);
+      if (next === enabled) {showStatus(); return;}
+      enabled = next;
       loaded = false;
       hadError = false;
       showStatus();
       onChange();
+    }
+    toggle.addEventListener("change", () => {
+      mode = toggle.value;
+      hadError = false;
+      sync();
     });
     showStatus();
 
     return {
+      setView(view) {zoom = view.zoom; sync();},
       style() { return enabled ? styleUrl : emptyStyle; },
       needsFallback() { return !enabled || !loaded; },
       bind(map) {
@@ -47,11 +70,17 @@
           // Keep street labels facing the screen instead of flattening them at 55° tilt.
           for (const layer of map.getStyle().layers || []) {
             if (layer.type !== "symbol" || !layer.layout?.["text-field"]) continue;
+            // Keep optional road labels; remove unrelated place/country labels.
+            if (!/road|street|highway/i.test(layer.id)) {
+              map.setLayoutProperty(layer.id, "visibility", "none");
+              continue;
+            }
             map.setLayoutProperty(layer.id, "text-pitch-alignment", "viewport");
             map.setPaintProperty(layer.id, "text-halo-color", "#ffffff");
             map.setPaintProperty(layer.id, "text-halo-width", 1.25);
           }
         });
+        map.addControl?.(new window.maplibregl.ScaleControl({maxWidth: 120, unit: "imperial"}), "bottom-left");
         map.on("idle", () => {
           if (!enabled || loaded || !map.isStyleLoaded()) return;
           loaded = true;

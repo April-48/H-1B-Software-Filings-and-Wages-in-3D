@@ -12,7 +12,7 @@ import pandas as pd
 
 from h1b_explorer.config import DatasetSpec
 from h1b_explorer.data.download import GAZETTEER_URL, source_url
-from h1b_explorer.data.geography import locate_cases, normalize_name
+from h1b_explorer.data.geography import locate_cases, normalize_county, normalize_name
 from h1b_explorer.domain import WAGE_LEVELS
 
 REQUIRED_COLUMNS = (
@@ -21,6 +21,7 @@ REQUIRED_COLUMNS = (
     "WAGE_RATE_OF_PAY_FROM", "WAGE_UNIT_OF_PAY", "PW_WAGE_LEVEL",
 )
 SCHEMA_VERSION = 1
+OPTIONAL_COLUMNS = ("WAGE_RATE_OF_PAY_TO", "WORKSITE_COUNTY")
 
 
 def sha256(path: Path) -> str:
@@ -35,7 +36,7 @@ def clean_frame(raw: pd.DataFrame, spec: DatasetSpec) -> tuple[pd.DataFrame, dic
     missing = set(REQUIRED_COLUMNS) - set(raw.columns)
     if missing:
         raise ValueError(f"Source schema is missing required columns: {', '.join(sorted(missing))}")
-    data = raw.loc[:, list(REQUIRED_COLUMNS)].copy()
+    data = raw.loc[:, [*REQUIRED_COLUMNS, *(name for name in OPTIONAL_COLUMNS if name in raw)]].copy()
     report = {"raw_rows": len(data), "steps": []}
 
     def keep(mask: pd.Series, name: str) -> None:
@@ -62,8 +63,15 @@ def clean_frame(raw: pd.DataFrame, spec: DatasetSpec) -> tuple[pd.DataFrame, dic
     keep(data["wage"].gt(0) & data["wage"].lt(float("inf")), "Finite positive wage lower bound")
     data["employer"] = normalize_name(data["EMPLOYER_NAME"])
     keep(data["employer"].ne(""), "Nonempty employer")
+    upper = pd.to_numeric(data.get("WAGE_RATE_OF_PAY_TO", pd.Series(index=data.index, dtype=float)), errors="coerce")
+    valid_upper = upper.ge(data["wage"]) & upper.gt(0) & upper.lt(float("inf"))
+    data["wage_upper"] = upper.where(valid_upper)
+    report["valid_wage_ranges"] = int(valid_upper.sum())
+    report["unavailable_wage_upper"] = int(upper.isna().sum() + upper.eq(0).sum())
+    report["invalid_wage_upper"] = int((~valid_upper & upper.notna() & upper.ne(0)).sum())
     data["city"] = normalize_name(data["WORKSITE_CITY"])
     data["state"] = normalize_name(data["WORKSITE_STATE"])
+    data["worksite_county"] = normalize_county(data.get("WORKSITE_COUNTY", pd.Series("", index=data.index, dtype="string")))
     data["wage_level"] = normalize_name(data["PW_WAGE_LEVEL"])
     report["unrecognized_wage_levels"] = int((~data["wage_level"].isin((*WAGE_LEVELS, ""))).sum())
     data["wage_level"] = data["wage_level"].where(data["wage_level"].isin(WAGE_LEVELS), "N/A")
@@ -71,11 +79,11 @@ def clean_frame(raw: pd.DataFrame, spec: DatasetSpec) -> tuple[pd.DataFrame, dic
     report["eligible_cases"] = len(data)
     report["decision_min"] = str(data["decision_date"].min())
     report["decision_max"] = str(data["decision_date"].max())
-    return data[["case_id", "decision_date", "employer", "city", "state", "wage", "wage_level"]], report
+    return data[["case_id", "decision_date", "employer", "city", "state", "worksite_county", "wage", "wage_upper", "wage_level"]], report
 
 
 def prepare_dataset(source: Path | list[Path], gazetteer: Path, output: Path, spec: DatasetSpec,
-                    aliases_path: Path | None = None) -> dict:
+                    aliases_path: Path | None = None, place_overrides_path: Path | None = None) -> dict:
     if (output / "manifest.json").exists():
         raise FileExistsError(f"{output} already exists. Use a new output directory for a new snapshot.")
     sources = [source] if isinstance(source, Path) else source
@@ -83,9 +91,9 @@ def prepare_dataset(source: Path | list[Path], gazetteer: Path, output: Path, sp
     for path in sources:
         print(f"Reading {path.name} (offline ingestion)...", flush=True)
         if path.suffix.lower() == ".xlsx":
-            frame = pd.read_excel(path, engine="calamine", usecols=list(REQUIRED_COLUMNS))
+            frame = pd.read_excel(path, engine="calamine", usecols=lambda name: name in (*REQUIRED_COLUMNS, *OPTIONAL_COLUMNS))
         elif path.suffix.lower() == ".csv":
-            frame = pd.read_csv(path, usecols=list(REQUIRED_COLUMNS), low_memory=False)
+            frame = pd.read_csv(path, usecols=lambda name: name in (*REQUIRED_COLUMNS, *OPTIONAL_COLUMNS), low_memory=False)
         else:
             raise ValueError("Source must be an official .xlsx or .csv disclosure file.")
         dates = pd.to_datetime(frame["DECISION_DATE"], errors="coerce")
@@ -107,9 +115,10 @@ def prepare_dataset(source: Path | list[Path], gazetteer: Path, output: Path, sp
     cases, report = clean_frame(raw, spec)
     if cases.empty:
         raise ValueError("No cases meet the cohort definition; no snapshot was published.")
-    cases = locate_cases(cases, gazetteer, aliases_path)
+    cases = locate_cases(cases, gazetteer, aliases_path, place_overrides_path)
     report["located_cases"] = int(cases["located"].sum())
     report["unlocated_cases"] = int((~cases["located"]).sum())
+    report["county_resolved_cases"] = int(cases["geography_method"].eq("reviewed worksite county").sum())
     report["cities"] = int(cases["city_id"].nunique())
     report["employers"] = int(cases["employer"].nunique())
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -127,6 +136,8 @@ def prepare_dataset(source: Path | list[Path], gazetteer: Path, output: Path, sp
             "source_url": source_url(spec), "sources": source_audit,
             "geography_url": GAZETTEER_URL, "geography_sha256": sha256(gazetteer),
             "aliases_sha256": sha256(aliases_path) if aliases_path and aliases_path.exists() else None,
+            "place_overrides_sha256": sha256(place_overrides_path) if place_overrides_path and place_overrides_path.exists() else None,
+            "place_overrides": pd.read_csv(place_overrides_path, dtype="string").fillna("").to_dict("records") if place_overrides_path and place_overrides_path.exists() else [],
             "parquet_sha256": sha256(stage / "cases.parquet"),
             "grain": "One unique LCA case, attributed to its first worksite",
             "wage_definition": "Reported annual wage lower bound, USD; not total compensation",

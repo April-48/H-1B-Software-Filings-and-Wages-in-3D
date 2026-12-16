@@ -44,7 +44,7 @@ def test_heatmap_percentage_text_retains_contrast_throughout_the_scale():
         foreground = 1 if cell_text_color(percentage) == "#ffffff" else 0
         contrast = (max(background, foreground) + .05) / (min(background, foreground) + .05)
         assert contrast >= 4.5
-    assert all(after >= before for before, after in zip(lightness, lightness[1:]))
+    assert all(after <= before for before, after in zip(lightness, lightness[1:]))
 
 
 def test_map_charts_and_legends_use_one_palette_with_consistent_city_order(repository):
@@ -54,7 +54,9 @@ def test_map_charts_and_legends_use_one_palette_with_consistent_city_order(repos
     from h1b_explorer.visualization.palette import (
         CONTEXT,
         FOCUS_PALETTE,
+        LEVEL_SCALE,
         SERIES,
+        UNKNOWN_SCALE,
         VALUE_SCALE,
         css_variables,
         rgb,
@@ -65,10 +67,11 @@ def test_map_charts_and_legends_use_one_palette_with_consistent_city_order(repos
         bars, boxes, heat = (builder(result) for builder in (employer_ranking, wage_distribution, wage_levels))
         payload = map_payload(result, cities, 10)
         mapped = {row['city_id']: row for row in payload['cities']}
-        assert [mapped[city]['comparison_color'] for city in cities] == [rgb(color) for color in SERIES]
-        assert [trace.marker.color for trace in bars.data] == list(SERIES)
-        assert [trace.line.color for trace in boxes.data if trace.type == 'box'] == list(SERIES)
-        assert all(trace.meta['base_scale'] == VALUE_SCALE for trace in heat.data)
+        assert [mapped[city]['comparison_color'] for city in cities] == [rgb(color) for color in SERIES[:2]]
+        assert [trace.marker.color for trace in bars.data] == list(SERIES[:2])
+        assert [trace.line.color for trace in boxes.data if trace.type == 'box'] == list(SERIES[:2])
+        assert all(trace.meta['base_scale'] == (UNKNOWN_SCALE if trace.meta['level'] == 'N/A' else LEVEL_SCALE) for trace in heat.data)
+        assert LEVEL_SCALE != VALUE_SCALE
         assert all(figure.layout.meta['palette'] == FOCUS_PALETTE for figure in (bars, boxes, heat))
         for row in payload['cities']:
             low, high = payload['color_low'], payload['color_high']

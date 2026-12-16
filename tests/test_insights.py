@@ -31,3 +31,12 @@ def test_empty_and_single_case_findings_do_not_imply_a_distribution(repository):
     assert empty[0]["title"] == "No cases in this view"
     one = view_insights(service.explore("fy2026-q3", Filters(employer="EMPLOYER C")))
     assert "Small sample" in one[-1]["note"]
+
+
+def test_employer_filter_explains_city_coverage_instead_of_repeating_100_percent(repository):
+    result = ExplorerService(repository).explore("fy2026-q3", Filters(
+        employer="EMPLOYER A", cities=("NY|ALPHA",)))
+    card = view_insights(result)[1]
+    assert card["title"] == "Selected cities' share of filtered filings"
+    assert card["value"] == "66.7%"
+    assert "2 of 3" in card["note"]

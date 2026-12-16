@@ -221,7 +221,8 @@
         const row = records.find(item => item.scope === focus.value && item.wage_level === focus.level);
         const total = records.filter(item => item.scope === focus.value).reduce((sum, item) => sum + item.cases, 0);
         content.push(node("strong", `${focus.value} · Level ${focus.level}`, "plot-detail-title"));
-        content.push(cells([["Cases", integer.format(row?.cases || 0)], ["Share of city", `${(row?.percent || 0).toFixed(1)}%`], ["City total, including N/A", integer.format(total)]]));
+        content.push(cells([["Cases", integer.format(row?.cases || 0)], ["Share of denominator", total ? `${(row?.percent || 0).toFixed(1)}%` : "Unavailable"],
+          [meta.denominator === "known levels" ? "Known-level cases (N/A excluded)" : "City total, including N/A", integer.format(total)]]));
       }
       detail.replaceChildren(...content);
       positionPopup();

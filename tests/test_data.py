@@ -53,6 +53,15 @@ def test_schema_drift_fails_explicitly():
                     DatasetSpec.parse("fy2026-q3"))
 
 
+def test_optional_upper_endpoints_do_not_change_the_cohort_or_fill_missing_ranges():
+    frame = pd.DataFrame([raw_case(CASE_NUMBER=f"RANGE-{i}", WAGE_RATE_OF_PAY_TO=upper)
+                          for i, upper in enumerate((160000, 0, None, 140000, float("inf"), 150000))])
+    cases, quality = clean_frame(frame, DatasetSpec.parse("fy2026-q3"))
+    assert len(cases) == 6
+    assert cases.wage_upper.dropna().tolist() == [160000, 150000]
+    assert (quality["valid_wage_ranges"], quality["unavailable_wage_upper"], quality["invalid_wage_upper"]) == (2, 2, 2)
+
+
 @pytest.mark.parametrize("separator", ["|", "\t"])
 def test_exact_geocoding_preserves_unknown_and_ambiguous_places(tmp_path, separator):
     gazetteer = tmp_path / "places.zip"
@@ -77,6 +86,30 @@ def test_cumulative_publication_requires_all_quarters(tmp_path):
         prepare_dataset(source, tmp_path / "unused.zip", tmp_path / "output",
                         DatasetSpec.parse("fy2026-q3"))
     assert not (tmp_path / "output").exists()
+
+
+def test_reviewed_county_resolves_only_the_qualified_census_place(tmp_path):
+    gazetteer = tmp_path / "places.zip"
+    with ZipFile(gazetteer, "w") as archive:
+        archive.writestr("places.txt", "USPS|GEOID|NAME|INTPTLAT|INTPTLONG\n"
+                         "CA|0649670|Mountain View city|37.399686|-122.079269\n"
+                         "CA|0649651|Mountain View CDP|38.009205|-122.11685\n")
+    overrides = tmp_path / "places.csv"
+    overrides.write_text("state,city,county,geoid\nCA,MOUNTAIN VIEW,SANTA CLARA,0649670\n")
+    cases = pd.DataFrame({"city": ["MOUNTAIN VIEW"] * 4, "state": ["CA"] * 4,
+                          "worksite_county": ["Santa Clara County", "Contra Costa County", "Kings County", ""]})
+    original = locate_cases(cases, gazetteer)
+    assert not original.located.any()
+    result = locate_cases(cases, gazetteer, place_overrides_path=overrides)
+    assert list(result.located) == [True, False, False, False]
+    assert result.iloc[0].latitude == pytest.approx(37.399686)
+    assert result.iloc[0].geography_method == "reviewed worksite county"
+    assert result.city_id.nunique() == 1
+    without_county = locate_cases(cases.drop(columns="worksite_county"), gazetteer, place_overrides_path=overrides)
+    assert not without_county.located.any()
+    overrides.write_text("state,city,county,geoid\nCA,MOUNTAIN VIEW,SANTA CLARA,0000000\n")
+    with pytest.raises(ValueError, match="Census city/state/GEOID"):
+        locate_cases(cases, gazetteer, place_overrides_path=overrides)
 
 
 def test_multifile_publication_deduplicates_and_records_lineage(tmp_path):

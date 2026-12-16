@@ -47,8 +47,12 @@ function setup(native = 'absent') {
   const actions = [];
   const context = {window: {}, document};
   vm.runInNewContext(source, context);
+  let wheelZoom = false;
   const controls = context.window.h1bMapSurface.mount(stage, {
     onMode(mode) {actions.push(mode);}, onZoom(amount) {actions.push(amount);}, onTilt() {actions.push('tilt');},
+    onTopDown() {actions.push('top-down');},
+    onWheelZoom(enabled) {wheelZoom = enabled; actions.push(enabled);},
+    wheelZoom() {return wheelZoom;},
   });
   const get = id => nodes.find(element => element.id === id);
   return {controls, stage, surface, document, events, actions, get, priorFocus};
@@ -117,3 +121,16 @@ for (const availability of ['available', 'absent']) {
     controls.destroy();
   });
 }
+
+test('top down is explicit and wheel zoom is opt-in and survives camera changes', () => {
+  const {controls, get, actions} = setup();
+  controls.setState({zoom: 3, pitch: 60}, 'pan');
+  assert.equal(get('map-overlay-wheel').attributes['aria-pressed'], 'false');
+  get('map-overlay-top-down').handlers.click();
+  get('map-overlay-wheel').handlers.click();
+  controls.setState({zoom: 4, pitch: 0}, 'pan');
+  assert.equal(get('map-overlay-top-down').attributes['aria-pressed'], 'true');
+  assert.equal(get('map-overlay-wheel').attributes['aria-pressed'], 'true');
+  get('map-overlay-wheel').handlers.click();
+  assert.deepEqual(actions, ['top-down', true, false]);
+});

@@ -18,15 +18,31 @@ def view_insights(result: dict, small_sample_n: int = 10) -> list[dict]:
     scopes = result["scopes"]
     scope = " vs ".join(scopes)
     total = result["detail_cases"]
-    if total and result["employer_order"]:
+    if total and result.get("filters", {}).get("employer"):
+        all_cases = result["summary"]["cases"]
+        if scope != "United States" and all_cases:
+            cards.append(dict(scope=scope, title="Selected cities' share of filtered filings",
+                              value=f"{total / all_cases:.1%}",
+                              note=f"{total:,} of {all_cases:,} cases under the current employer/pay filters. The denominator includes unmatched places."))
+        else:
+            cards.append(dict(scope=scope, title="Selected employer's city footprint",
+                              value=f"{result['summary']['cities']:,} cities",
+                              note="Distinct first-worksite city/state labels under the current pay filters, including unmatched places."))
+    elif total and result["employer_order"]:
         top = sum(row["cases"] for row in result["ranking"])
         n = len(result["employer_order"])
-        cards.append(dict(scope=scope, title=f"Top {n} employer{'s' if n > 1 else ''} share",
+        cards.append(dict(scope=scope, title=f"Top {n} legal {'entities' if n > 1 else 'entity'} share",
                           value=f"{top / total:.1%}",
-                          note=f"{top:,} of {total:,} cases belong to the listed employers. Distinct legal entities are counted separately."))
+                          note=f"{top:,} of {total:,} cases belong to these legal names. Related entities are not merged; this is not parent-company concentration."))
     boxes = {row["scope"]: row for row in result["boxes"]}
     selected = [boxes[name] for name in scopes if name in boxes]
-    if len(selected) == 2:
+    if len(selected) > 2:
+        low, high = sorted(selected, key=lambda row: row["median"])[::len(selected)-1]
+        note = f"Among {len(selected)} nonempty selected cities, {low['scope']} reports the lowest median ({low['median']:,.0f} USD) and {high['scope']} the highest ({high['median']:,.0f} USD). This selected sample does not establish a national wage ranking."
+        if min(row["n"] for row in selected) < small_sample_n:
+            note += " At least one city has a small sample (n < 10)."
+        cards.append(dict(scope=scope, title="Spread in selected-city medians", value=f"${high['median']-low['median']:,.0f}", note=note))
+    elif len(selected) == 2:
         low, high = sorted(selected, key=lambda row: row["median"])
         difference = high["median"] - low["median"]
         note = (f"{high['scope']} has the higher reported median: ${high['median']:,.0f} vs ${low['median']:,.0f} in {low['scope']}. "

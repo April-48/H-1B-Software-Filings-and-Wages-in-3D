@@ -34,6 +34,8 @@ class Repository:
         self.settings = settings
         self.snapshots: dict[str, Snapshot] = {}
         for manifest_path in sorted(settings.data_dir.glob("*/manifest.json"), reverse=True):
+            if manifest_path.parent.name.startswith("."):
+                continue
             manifest = json.loads(manifest_path.read_text())
             DatasetSpec.parse(manifest["dataset_id"])
             if manifest.get("schema_version") != 1:
@@ -54,7 +56,10 @@ class Repository:
         # Connections are never shared between Dash sessions or threads.
         connection = duckdb.connect(config={"threads": 2, "memory_limit": "512MB"})
         try:
-            connection.from_parquet(str(snapshot.path)).create_view("cases")
+            source = connection.from_parquet(str(snapshot.path))
+            if "wage_upper" not in source.columns:
+                source = source.project("*, NULL::DOUBLE AS wage_upper")
+            source.create_view("cases")
             yield connection
         finally:
             connection.close()
@@ -73,7 +78,9 @@ class Repository:
             color = records(con, """SELECT quantile_cont(median_wage,.05) low, quantile_cont(median_wage,.95) high FROM
                 (SELECT median(wage) median_wage FROM cases WHERE located GROUP BY city_id)""")[0]
             max_cases = records(con, "SELECT max(n) n FROM (SELECT count(*) n FROM cases WHERE located GROUP BY city_id)")[0]["n"]
-        return {"cities": [{"label": f"{c['label']} ({c['n']:,})", "value": c["city_id"]}
+            max_state_cases = records(con, """SELECT max(n) n FROM
+                (SELECT count(*) n FROM cases WHERE located GROUP BY state)""")[0]["n"]
+        return {"max_state_cases": max_state_cases, "cities": [{"label": f"{c['label']} ({c['n']:,})", "value": c["city_id"]}
                            for c in cities], "wages": wages, "color": color, "max_cases": max_cases}
 
     def employers(self, dataset_id: str, search: str | None, selected: str | None) -> list[dict]:
@@ -110,6 +117,16 @@ class Repository:
                 any_value(latitude) latitude, any_value(longitude) longitude, count(*) cases,
                 median(wage) median_wage, count(DISTINCT employer) employers
                 FROM filtered WHERE located GROUP BY city_id ORDER BY cases DESC, city_id""")
+            # Keep the overview on the same mapped population as city marks.
+            # Each filing contributes once to its state's median, including ties.
+            states = records(con, """SELECT state, count(*) cases, median(wage) median_wage,
+                count(DISTINCT city_id) cities, count(DISTINCT employer) employers
+                FROM filtered WHERE located GROUP BY state ORDER BY cases DESC, state""")
+            city_catalog = records(con, """SELECT city_id, any_value(city_label) city_label,
+                count(*) cases, median(wage) median_wage,
+                count(DISTINCT employer) employers, count(*) FILTER (WHERE located) located_cases
+                FROM filtered WHERE city <> '' AND state <> ''
+                GROUP BY city_id ORDER BY cases DESC, city_id""")
             if filters.cities:
                 marks = ",".join("?" for _ in filters.cities)
                 con.execute(f"CREATE TEMP TABLE detail AS SELECT *, city_label group_name FROM filtered WHERE city_id IN ({marks})",
@@ -119,6 +136,17 @@ class Repository:
             detail_cases = records(con, "SELECT count(*) n FROM detail")[0]["n"]
             employers = records(con, """SELECT employer, count(*) n FROM detail GROUP BY employer
                 ORDER BY n DESC, employer LIMIT ?""", [self.settings.top_employers])
+            # Unlike the shared comparison ranking, these ranks restart for each city.
+            concentration = records(con, """WITH counts AS (
+                    SELECT group_name, employer, count(*) n FROM detail GROUP BY group_name, employer
+                ), ranked AS (
+                    SELECT *, row_number() OVER (PARTITION BY group_name
+                        ORDER BY n DESC, employer) AS pos FROM counts
+                ) SELECT group_name, count(*) employers, sum(n) total,
+                    max(n) largest, sum(CASE WHEN pos BETWEEN 2 AND 5 THEN n ELSE 0 END) next_four,
+                    sum(CASE WHEN pos BETWEEN 6 AND 10 THEN n ELSE 0 END) next_five,
+                    sum(CASE WHEN pos > 10 THEN n ELSE 0 END) remaining
+                FROM ranked GROUP BY group_name ORDER BY group_name""")
             ranking = []
             if employers:
                 marks = ",".join("?" for _ in employers)
@@ -146,6 +174,13 @@ class Repository:
             heat = records(con, """SELECT group_name, wage_level, count(*) cases,
                 100.0 * count(*) / sum(count(*)) OVER (PARTITION BY group_name) AS "percent"
                 FROM detail GROUP BY group_name, wage_level ORDER BY group_name, wage_level""")
-        return {"summary": summary, "cities": cities, "detail_cases": detail_cases,
+            sensitivity = records(con, """SELECT group_name, count(*) total,
+                count(wage_upper) paired,
+                median(wage) FILTER (WHERE wage_upper IS NOT NULL) lower_median,
+                median((wage + wage_upper) / 2) midpoint_median,
+                median(wage_upper) upper_median
+                FROM detail GROUP BY group_name ORDER BY group_name""")
+        return {"summary": summary, "states": states, "concentration": concentration,
+                "cities": cities, "city_catalog": city_catalog, "detail_cases": detail_cases,
                 "employer_order": [e["employer"] for e in employers], "ranking": ranking,
-                "boxes": boxes, "outliers": outliers, "heat": heat}
+                "boxes": boxes, "outliers": outliers, "heat": heat, "sensitivity": sensitivity}

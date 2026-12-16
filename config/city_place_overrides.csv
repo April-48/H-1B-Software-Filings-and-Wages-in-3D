@@ -1,0 +1,2 @@
+state,city,county,geoid,evidence_url,note
+CA,MOUNTAIN VIEW,SANTA CLARA,0649670,https://www.mountainview.gov/home/showpublisheddocument/8434/638442210428330000,Use Mountain View city only for filings explicitly reporting Santa Clara County; other counties remain unresolved

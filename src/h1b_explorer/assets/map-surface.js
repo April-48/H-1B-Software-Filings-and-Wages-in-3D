@@ -7,7 +7,7 @@
     const header = document.createElement("div");
     header.className = "map-surface-header";
     const title = document.createElement("span");
-    title.textContent = "3D city map";
+    title.textContent = "City map";
     const fullscreen = button("map-fullscreen", "Fullscreen", "Fullscreen map", toggleFullscreen);
     fullscreen.setAttribute("aria-controls", stage.id);
     header.append(title, fullscreen);
@@ -29,7 +29,25 @@
     const zoomOut = button("map-overlay-zoom-out", "−", "Zoom map out", () => handlers.onZoom(-1));
     zoom.append(zoomIn, zoomOut);
     const tilt = button("map-overlay-tilt", "3D", "Restore 3D tilt", handlers.onTilt);
-    tools.append(zoom, tilt, modes);
+    const topDown = button("map-overlay-top-down", "2D circles", "View proportional-symbol map", handlers.onTopDown);
+    let wheelEnabled = false;
+    const wheel = button("map-overlay-wheel", "Wheel zoom off", "Toggle mouse wheel zoom", () => {
+      wheelEnabled = !wheelEnabled;
+      handlers.onWheelZoom(wheelEnabled);
+      syncWheel();
+    });
+    function syncWheel() {
+      wheel.textContent = wheelEnabled ? "Wheel zoom on" : "Wheel zoom off";
+      wheel.setAttribute("aria-pressed", String(wheelEnabled));
+    }
+    syncWheel();
+    const context = button("map-overlay-context", "Other cities off", "Show other cities alongside the comparison", () => {
+      handlers.onOtherCities?.(!handlers.otherCities?.());
+    });
+    const fit = button("map-fit-cities", "Fit cities", "Fit selected cities on map", () => handlers.onFitCities?.());
+    const national = button("map-national", "U.S.", "Return to U.S. map and keep selected cities", () => handlers.onNational?.());
+    const back = button("map-back", "← Back", "Back one map level", () => handlers.onBack?.());
+    tools.append(national, back, fit, zoom, topDown, tilt, modes, wheel, context);
     const footer = document.createElement("div");
     footer.className = "map-surface-footer";
     const viewValue = document.createElement("output");
@@ -37,10 +55,21 @@
     const hint = document.createElement("span");
     hint.id = "map-overlay-hint";
     footer.append(viewValue, hint);
+    const detail = document.createElement("span");
+    detail.id = "map-detail-status";
+    detail.setAttribute("role", "status");
+    detail.textContent = "Auto streets · zoom in";
+    const grouping = document.createElement("span");
+    grouping.className = "map-grouping-hint";
+    grouping.textContent = "Click a gray group to zoom in or a city to compare.";
     const announcement = document.createElement("span");
+    const location = document.createElement("p");
+    location.id = "map-location-status";
+    location.setAttribute("role", "status");
+    location.hidden = true;
     announcement.className = "map-surface-announcement";
     announcement.setAttribute("role", "status");
-    host.replaceChildren(header, tools, footer, announcement);
+    host.replaceChildren(header, tools, footer, detail, grouping, location, announcement);
     let expanded = false;
     let nativeActive = false;
     let returnFocus = null;
@@ -120,7 +149,7 @@
         event.preventDefault();
         exitFullscreen();
       } else if (event.key === "Tab") {
-        const nodes = [...stage.querySelectorAll("button:not([disabled]), a[href], [tabindex='0']")]
+        const nodes = [...stage.querySelectorAll("button:not([disabled]), input:not([disabled]), a[href], [tabindex='0']")]
           .filter(node => node.getClientRects().length);
         const first = nodes[0];
         const last = nodes[nodes.length - 1];
@@ -139,8 +168,37 @@
 
     return {
       setState(view, mode) {
+        const flat = handlers.mapMode ? handlers.mapMode() === "2d" : view.pitch === 0;
+        topDown.setAttribute("aria-pressed", String(flat));
+        tilt.setAttribute("aria-pressed", String(!flat));
+        // A full data reset restores safe page scrolling, just like initial load.
+        wheelEnabled = Boolean(handlers.wheelZoom?.());
+        syncWheel();
         pan.setAttribute("aria-pressed", String(mode === "pan"));
         rotate.setAttribute("aria-pressed", String(mode === "rotate"));
+        const count = handlers.selectionCount?.() || 0;
+        const comparing = count > 0;
+        back.hidden = !handlers.canGoBack?.();
+        fit.disabled = !handlers.canFit?.();
+        const notice = handlers.mappingNotice?.() || "";
+        location.hidden = !notice;
+        if (location.textContent !== notice) location.textContent = notice;
+        const browsing = Boolean(handlers.exploringStates?.());
+        context.disabled = !comparing || browsing;
+        const otherCities = Boolean(handlers.otherCities?.());
+        context.hidden = !comparing || browsing;
+        fit.hidden = !comparing;
+        context.textContent = !comparing ? "All cities shown" : otherCities ? "Other cities on" : "Other cities off";
+        context.setAttribute("aria-pressed", String(otherCities));
+        const overview = handlers.stateMode?.();
+        title.textContent = overview ? "Mapped filings by state" : flat ? "City map" : "3D city map";
+        grouping.textContent = comparing && !handlers.hasMapped?.() ? "No selected cities mapped · background shows available locations."
+          : overview && count === 4 ? "Diamonds mark selected cities. Use Fit cities to compare all four or remove one to add another."
+          : overview && comparing ? "Diamonds mark selected cities. Click a city label to zoom in or a state circle to keep exploring."
+          : overview ? "Area shows mapped filings. Click a state circle to explore its cities."
+          : browsing ? "Click a gray group to zoom in. Add a city to return to the U.S. map."
+          : comparing && !otherCities ? "Selected cities only · click a city label to zoom in"
+          : flat ? "Click a gray group to zoom in and list its cities." : "Explore peaks here and check exact counts below.";
         zoomIn.disabled = view.zoom >= 18;
         zoomOut.disabled = view.zoom <= 1;
         viewValue.textContent = `Zoom ${view.zoom.toFixed(1)} · Tilt ${Math.round(view.pitch)}°`;

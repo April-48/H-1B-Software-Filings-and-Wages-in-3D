@@ -46,6 +46,8 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> "Settings":
-        return cls(Path(os.environ.get("H1B_DATA_DIR", PROJECT_ROOT / "data/processed")),
+        roots = [PROJECT_ROOT / path for path in ("data/geocoded", "data/enriched", "data/processed")]
+        bundled = next((root for root in roots if any(not path.parent.name.startswith(".") for path in root.glob("*/manifest.json"))), roots[-1])
+        return cls(Path(os.environ.get("H1B_DATA_DIR", bundled)),
                    os.environ.get("H1B_DATASET", "fy2026-q3"),
                    map_style_url=os.environ.get("H1B_MAP_STYLE_URL", cls.map_style_url))
