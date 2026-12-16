@@ -32,6 +32,11 @@ def test_city_search_starts_empty_and_can_be_cleared(repository):
         return None
 
     layout = app.server.test_client().get("/_dash-layout").json
+    stage = props_for(layout, "map-stage")
+    toolbar = stage["children"][0]["props"]
+    assert [child["props"].get("id") for child in toolbar["children"][:2]] == [
+        "map-settings", "map-overlay-controls",
+    ]
     assert props_for(layout, "selection")["data"] == []
     assert props_for(layout, "clear-cities")["disabled"]
     assert props_for(layout, "city-browser-host") is not None

@@ -149,7 +149,7 @@
         event.preventDefault();
         exitFullscreen();
       } else if (event.key === "Tab") {
-        const nodes = [...stage.querySelectorAll("button:not([disabled]), input:not([disabled]), a[href], [tabindex='0']")]
+        const nodes = [...stage.querySelectorAll("summary, button:not([disabled]), input:not([disabled]), select:not([disabled]), a[href], [tabindex='0']")]
           .filter(node => node.getClientRects().length);
         const first = nodes[0];
         const last = nodes[nodes.length - 1];

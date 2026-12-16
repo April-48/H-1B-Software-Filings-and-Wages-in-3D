@@ -138,6 +138,29 @@ def advanced_analysis():
     ], id="advanced-analysis", className="panel sensitivity-panel")
 
 
+def map_settings(style_url: str):
+    return html.Details([
+        html.Summary("Map settings"),
+        html.Div([
+            field("View", dcc.Dropdown(id="camera", value="us", clearable=False,
+                  options=[{"label": label, "value": key} for key, label in [
+                      ("us", "Continental U.S."), ("flat", "Continental U.S. · 2D"),
+                      ("west", "West Coast"), ("east", "Northeast"),
+                      ("alaska", "Alaska"), ("hawaii", "Hawaii"), ("territories", "Puerto Rico")]])),
+            html.Div([html.Label("3D column height · linear scale"), dcc.Slider(id="height-scale", min=.3,
+                     max=3, step=.1, value=1, marks={.3: "0.3×", 1: "1×", 2: "2×", 3: "3×"},
+                     tooltip={"placement": "bottom"})], className="height-field"),
+            html.Div([html.Label("Opacity"), dcc.Slider(id="map-opacity", min=.3,
+                     max=1, step=.1, value=1, marks={.3: "30%", 1: "100%"})],
+                     className="opacity-field"),
+        ], className="map-controls"),
+        html.Div(id="map-navigation", className="map-navigation", role="group",
+                 **{"aria-label": "3D map rotation and tilt controls"}),
+        html.Div(id="map-basemap-controls", className="basemap-controls",
+                 **{"data-style-url": style_url}),
+    ], id="map-settings", className="map-settings")
+
+
 def build_layout(repository: Repository, default_dataset: str):
     if not repository.snapshots:
         return html.Main([
@@ -213,42 +236,9 @@ def build_layout(repository: Repository, default_dataset: str):
                     html.Div([html.H2("Where are employers filing?"),
                               html.Div(id="coverage-note", className="coverage-note", role="status")],
                              className="panel-heading map-heading"),
-                    html.Details([
-                        html.Summary("Discover cities · rankings"),
-                        html.Div([
-                            field("Rank by", dcc.Dropdown(id="city-rank-order", value="cases", clearable=False,
-                                  options=[{"label": "Filing count", "value": "cases"},
-                                           {"label": "Median annual pay", "value": "pay"}])),
-                            field("Minimum cases", dcc.Dropdown(id="city-rank-min", value=10, clearable=False,
-                                  options=[{"label": str(n), "value": n} for n in (1, 10, 50, 100)])),
-                        ], className="city-ranking-controls"),
-                        html.Div(id="city-ranking-results", className="city-ranking-results"),
-                        html.P("Pay is a disclosed lower bound, without cost-of-living or employer-mix adjustment. n < 10 is a small sample.",
-                               className="ranking-note"),
-                    ], className="city-discovery"),
-
-                    html.Details([
-                        html.Summary("Map settings"),
-                    html.Div([
-                        field("View", dcc.Dropdown(id="camera", value="us", clearable=False,
-                              options=[{"label": label, "value": key} for key, label in [
-                                  ("us", "Continental U.S."), ("flat", "Continental U.S. · 2D"),
-                                  ("west", "West Coast"), ("east", "Northeast"),
-                                  ("alaska", "Alaska"), ("hawaii", "Hawaii"), ("territories", "Puerto Rico")]])),
-                        html.Div([html.Label("3D column height · linear scale"), dcc.Slider(id="height-scale", min=.3,
-                                 max=3, step=.1, value=1, marks={.3: "0.3×", 1: "1×", 2: "2×", 3: "3×"},
-                                 tooltip={"placement": "bottom"})], className="height-field"),
-                        html.Div([html.Label("Opacity"), dcc.Slider(id="map-opacity", min=.3,
-                                 max=1, step=.1, value=1, marks={.3: "30%", 1: "100%"})],
-                                 className="opacity-field"),
-                    ], className="map-controls"),
-                    html.Div(id="map-navigation", className="map-navigation", role="group",
-                             **{"aria-label": "3D map rotation and tilt controls"}),
-                    html.Div(id="map-basemap-controls", className="basemap-controls",
-                             **{"data-style-url": repository.settings.map_style_url}),
-                    ], id="map-settings", className="map-settings"),
                     html.Div([
                         html.Div([
+                            map_settings(repository.settings.map_style_url),
                             html.Div(id="map-overlay-controls", className="map-overlay-controls",
                                      role="group", **{"aria-label": "Map toolbar"}),
                             html.Div([
@@ -265,6 +255,19 @@ def build_layout(repository: Repository, default_dataset: str):
                         ], className="map-browse-body"),
                         html.Div(id="map-inspector", className="map-inspector", role="status"),
                     ], id="map-stage", className="map-stage"),
+                    html.Details([
+                        html.Summary("Discover cities · rankings"),
+                        html.Div([
+                            field("Rank by", dcc.Dropdown(id="city-rank-order", value="cases", clearable=False,
+                                  options=[{"label": "Filing count", "value": "cases"},
+                                           {"label": "Median annual pay", "value": "pay"}])),
+                            field("Minimum cases", dcc.Dropdown(id="city-rank-min", value=10, clearable=False,
+                                  options=[{"label": str(n), "value": n} for n in (1, 10, 50, 100)])),
+                        ], className="city-ranking-controls"),
+                        html.Div(id="city-ranking-results", className="city-ranking-results"),
+                        html.P("Pay is a disclosed lower bound, without cost-of-living or employer-mix adjustment. n < 10 is a small sample.",
+                               className="ranking-note"),
+                    ], className="city-discovery"),
                     html.P("State and city marks use mapped cases. Comparisons retain unlocated filings. "
                            "Points represent places, not worksites. Colors saturate at the 5th and 95th percentiles "
                            "of baseline city medians.", className="map-detail-note"),

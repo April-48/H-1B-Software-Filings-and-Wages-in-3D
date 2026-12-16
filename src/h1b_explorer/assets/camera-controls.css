@@ -1,7 +1,7 @@
-.map-settings {border-bottom: 1px solid var(--line); background: #fff;}
-.map-settings>summary {display: flex; align-items: center; list-style: none; color: var(--muted); font-size: 12px; padding: 0 22px 13px;}
-.map-settings>summary::after {font-size: 17px;}
-.map-settings[open]>summary {padding-bottom: 12px;}
+.map-settings {border-block: 1px solid var(--line); background: #fff;}
+.map-settings>summary {display: flex; align-items: center; list-style: none; color: var(--ink); font-size: 13px; font-weight: 600; padding: 9px 19px; min-height: 44px;}
+.map-settings>summary:hover {background: #f4f9f6;}
+.map-settings>summary:focus-visible {outline-offset: -3px;}
 .map-settings[open] {background: #f9fbf9;}
 .map-navigation {padding: 14px 22px 16px;}
 .camera-toolbar {display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 17px;}
