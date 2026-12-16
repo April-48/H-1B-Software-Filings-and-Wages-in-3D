@@ -136,11 +136,16 @@
     return results;
   }
   function select(click, rank, scatter, clear, reset, dataset, ...args) {
-    const id = triggered(), previous = args.at(-1) || [];
+    // The report link sets the initial view only. Reset and Clear stay available.
+    const source = triggered();
+    const initial = new URLSearchParams(location.search).get("compare") === "four";
+    const id = source || (initial ? "demo-national" : null);
+    if (!id) return Array(4).fill(dc.no_update);
+    const previous = args.at(-1) || [];
     let chosen = [...previous], message = "", cmd = null;
     if (Object.hasOwn(db.demos, id)) {
       chosen = [...db.demos[id]];
-      cmd = {mode: db.regions.includes(id) ? "3d" : "2d", cities: chosen, event: id + "-" + dc.callback_context.triggered[0].value};
+      cmd = {mode: db.regions.includes(id) ? "3d" : "2d", cities: chosen, event: id + "-" + (dc.callback_context.triggered[0]?.value ?? "initial")};
     } else if (["clear-cities", "reset", "dataset"].includes(id) || (id === "map-click" && click?.clear)) chosen = [];
     else {
       const key = id === "city-scatter" ? scatter?.points?.[0]?.customdata?.[0] : (id === "rank-pick" ? rank : click)?.city_id;
