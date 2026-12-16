@@ -1,12 +1,16 @@
 # H-1B Software Filings & Reported Wages
 
+[Open the interactive 2D map](https://april-48.github.io/H-1B-Software-Filings-and-Wages-in-3D/) · [Compare New York, Seattle, Austin and San Francisco](https://april-48.github.io/H-1B-Software-Filings-and-Wages-in-3D/?compare=four)
+
+Both links work in a modern browser without a login or local setup. The first starts with no cities selected. The second opens the four cities used in the report. Choose **Reset** to return to the national overview.
+
 A Python/Dash explorer for comparing historical H-1B software developer LCA filings and reported annual wages across US cities and employers.
 
 The default view is a **2D proportional-symbol map** on neutral U.S. geography; 3D columns are optional. The real FY2026 Q3 cumulative snapshot, map engine and application run locally without source downloads, tokens or a database. Street detail loads automatically at zoom 6+ when online. Map settings offers Auto, Always streets (`?basemap=streets`) and Offline (`?basemap=offline`); unrelated place/country labels are suppressed.
 
 The active snapshot contains **111,508 eligible cases**, **13,727 standardized employer names**, and **3,231 city/state labels**. **106,154 cases (95.2%)** are mapped to **2,280 Census places**; **5,354 unmatched cases** remain in totals and comparisons. The geography revision is recorded in `data/geocoded/fy2026-q3/manifest.json`; the original and wage-enriched snapshots remain preserved.
 
-## Quick start
+## Quick start for the local Python app
 
 Open the project folder containing `requirements.txt`, `requirements.lock` and `pyproject.toml`. If you downloaded the ZIP, extract it first and open **H1B_Atlas**. Run the commands below from that folder.
 
@@ -174,6 +178,21 @@ Restart the server to discover the new manifest; it appears in the dataset selec
 Environment settings: `H1B_DATA_DIR` selects the processed snapshot root, and `H1B_DATASET` chooses the initial snapshot ID. `h1b-explorer inspect` prints the manifests. `/healthz` reports loaded dataset IDs and returns 503 when data is missing.
 
 The optional vector basemap is [OpenFreeMap Positron](https://openfreemap.org/quick_start/), rendered by locally vendored MapLibre GL JS 4.7.1. Only the style, visible vector tiles, fonts and sprites need internet access. MapLibre uses browser caching and a bounded 96-tile cache per source; there is no prefetch or offline tile archive. Attribution to OpenFreeMap, OpenMapTiles and OpenStreetMap is displayed on the map. Configure another compatible MapLibre style or your own tile infrastructure with `H1B_MAP_STYLE_URL`, then restart the server. The basemap adapter owns online/offline readiness and failure status; the map adapter owns the camera and data layers. The local state geometry and aggregated city columns remain usable when the provider fails or is disabled. `?basemap=offline` uses an empty style with no remote sources, glyphs or sprites. Provider docs: [OpenFreeMap](https://openfreemap.org/).
+
+## Build the GitHub Pages edition
+
+The public site uses the same Dash layout, map and data snapshot as the local app. The browser downloads a compact snapshot once and runs the filters, summaries and chart calculations in JavaScript. The export omits case IDs. The local app runs its queries in DuckDB.
+
+After installing the Python dependencies above, run these commands from the project root to preview the browser edition at [http://127.0.0.1:8564/](http://127.0.0.1:8564/). Use a free port if needed.
+
+```bash
+python scripts/export_pages.py dist/site --prefix /
+python -m http.server 8564 --bind 127.0.0.1 --directory dist/site
+```
+
+Add `?compare=four` to the preview URL to test the report link. To check the chart data and CSV against the published example, run `node pages/verify.cjs dist/site` in another terminal with Node.js 22.
+
+For a release, run `python scripts/export_pages.py dist/pages` with the default project prefix. Publish the contents of that directory, including `.nojekyll`, at the root of the `gh-pages` branch. The source lives on `main`. Rebuild and publish after changing the data or the dashboard.
 
 ## Checks
 
