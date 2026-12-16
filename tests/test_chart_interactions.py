@@ -28,18 +28,40 @@ def test_heatmap_cell_focus_retains_the_full_population_and_common_scale(reposit
     assert all(trace.zmin == 0 and trace.zmax == 100 for trace in figure.data)
 
 
+def _luminance(rgb):
+    linear = [c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in rgb]
+    return sum(c * weight for c, weight in zip(linear, (.2126, .7152, .0722), strict=True))
+
+
+def test_scatter_contrast_for_labels_and_unselected_markers():
+    from h1b_explorer.visualization.comparisons import scatter_figure
+    from h1b_explorer.visualization.palette import SERIES, rgb
+
+    catalog = [dict(city_id=i, city_label=i, cases=200, employers=10, median_wage=120000)
+               for i in ("one", "two", "three", "four", "five")]
+    context, pins = scatter_figure(catalog, ["four", "one", "three", "two"]).data
+    assert tuple(pins.text) == tuple("ABCD")
+    assert tuple(pins.marker.color) == SERIES
+    assert pins.marker.opacity == 1
+    for fill, label in zip(pins.marker.color, pins.textfont.color, strict=True):
+        bg = _luminance(c / 255 for c in rgb(fill))
+        fg = _luminance(c / 255 for c in rgb(label))
+        assert (max(fg, bg) + .05) / (min(fg, bg) + .05) >= 4.5
+
+    # The unselected dots are translucent over the white panel.
+    alpha = context.marker.opacity
+    dot = _luminance(1 - alpha + alpha * c / 255 for c in rgb(context.marker.color))
+    assert 1.05 / (dot + .05) >= 3
+
+
 def test_heatmap_percentage_text_retains_contrast_throughout_the_scale():
     from plotly.colors import sample_colorscale
 
     from h1b_explorer.visualization.figures import LEVEL_SCALE, cell_text_color
 
-    def luminance(rgb):
-        linear = [c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in rgb]
-        return sum(c * weight for c, weight in zip(linear, (.2126, .7152, .0722), strict=True))
-
     lightness = []
     for percentage in range(101):
-        background = luminance(sample_colorscale(LEVEL_SCALE, [percentage / 100], colortype="tuple")[0])
+        background = _luminance(sample_colorscale(LEVEL_SCALE, [percentage / 100], colortype="tuple")[0])
         lightness.append(background)
         foreground = 1 if cell_text_color(percentage) == "#ffffff" else 0
         contrast = (max(background, foreground) + .05) / (min(background, foreground) + .05)

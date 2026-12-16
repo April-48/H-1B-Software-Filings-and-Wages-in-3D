@@ -19,6 +19,13 @@ def rgb(color):
     return [int(color[start:start + 2], 16) for start in (1, 3, 5)]
 
 
+def contrast_text(channels):
+    """Pick the higher-contrast label for an opaque sRGB fill (channels in [0, 1])."""
+    linear = [c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in channels]
+    luminance = sum(c * w for c, w in zip(linear, (.2126, .7152, .0722), strict=True))
+    return "#ffffff" if 1.05 / (luminance + .05) > (luminance + .05) / .05 else "#000000"
+
+
 def gradient():
     return "linear-gradient(to right, " + ", ".join(
         f"{color} {stop * 100:g}%" for stop, color in VALUE_SCALE) + ")"

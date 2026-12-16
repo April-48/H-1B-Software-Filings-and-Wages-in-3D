@@ -24,6 +24,15 @@ assert.equal(four.total, 18115);
 assert.deepEqual(four.groups.map(g => g.n), [5087, 6378, 3379, 3271]);
 assert.equal(four.map.cities.filter(c => c.selected).length, 4);
 assert.equal(four.groups.reduce((sum, g) => sum + g.paired.paired, 0), 4698);
+const pins = view => AtlasCharts(db, view).scatter(100)[0].data.find(t => t.mode === "markers+text");
+const allPins = pins(four);
+assert.deepEqual(allPins.text, ["A", "B", "C", "D"]);
+assert.deepEqual(allPins.textfont.color, ["#ffffff", "#000000", "#000000", "#000000"]);
+// Filtering out A must not assign A's white label to the first remaining marker.
+const partial = pins({...four, catalog: four.catalog.filter(c => c.city_id !== cities[0])});
+assert.deepEqual(partial.text, ["B", "C", "D"]);
+assert.deepEqual(partial.marker.color, db.colors.slice(1));
+assert.deepEqual(partial.textfont.color, ["#000000", "#000000", "#000000"]);
 const context = {window: {addEventListener() {}}, URL, Intl,
   document: {currentScript: {src: "http://localhost/assets/explorer-map.js"}}};
 vm.runInNewContext(read("assets/explorer-map.js"), context);

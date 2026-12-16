@@ -66,6 +66,7 @@ def test_scatter_references_exclude_pinned_low_counts_and_keep_city_identity(rep
     fig = scatter_figure(catalog, ["ZZ|ZERO", "TX|UNRESOLVED"], 2)
     assert [r[0] for r in fig.data[0].customdata] == ["NY|ALPHA", "WA|BETA"]
     assert list(fig.data[1].text) == ["B"]
+    assert list(fig.data[1].textfont.color) == ["#000000"]
     assert fig.data[1].customdata[0][0] == "TX|UNRESOLVED"
     assert "below minimum" in fig.data[1].customdata[0][-1]
     assert fig.layout.shapes[0].x0 == 2.5

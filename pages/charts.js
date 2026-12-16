@@ -2,6 +2,14 @@
 (() => {
   "use strict";
   const {fmt, median, rgb, ramp} = AtlasData;
+  function contrastText(channels) {
+    const luminance = channels.reduce((sum, v, k) => {
+      const c = v / 255;
+      return sum + [.2126, .7152, .0722][k] * (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+    }, 0);
+    return 1.05 / (luminance + .05) > (luminance + .05) / .05 ? "#ffffff" : "#000000";
+  }
+
   function charts(db, view) {
     const {groups, filled, scopes, catalog, selected} = view;
     const figure = name => ({data: [], layout: structuredClone(db.styles[name].layout)});
@@ -28,6 +36,7 @@
           const indexes = rows.map(c => selected.indexOf(c.city_id));
           t.text = indexes.map(i => "ABCD"[i]);
           t.marker.color = indexes.map(i => db.colors[i]);
+          t.textfont.color = t.marker.color.map(fill => contrastText(rgb(fill)));
         }
         fig.data.push(t);
       }
@@ -120,11 +129,7 @@
           const t = trace("levels", "heatmap"), value = total ? 100 * levels[j] / total : null;
           const scale = level === "N/A" ? db.unknownScale : db.levelScale;
           const channels = ramp(scale.map(([x, hex]) => [x, rgb(hex)]), (value || 0) / 100);
-          const luminance = channels.reduce((sum, v, k) => {
-            const c = v / 255;
-            return sum + [.2126, .7152, .0722][k] * (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
-          }, 0);
-          t.textfont.color = luminance < .179 ? "#ffffff" : "#000000";
+          t.textfont.color = contrastText(channels);
           Object.assign(t, {x: keys, y: scopes, z: matrix(i, j, value), colorscale: scale,
             customdata: matrix(i, j, levels[j]), text: matrix(i, j, total ? value.toFixed(1) + "%" : "—", ""),
             meta: {kind: "level", scope, level, base_scale: scale, base_text_color: t.textfont.color}});

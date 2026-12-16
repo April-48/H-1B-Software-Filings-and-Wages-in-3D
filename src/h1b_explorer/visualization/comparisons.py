@@ -2,7 +2,7 @@
 from statistics import median
 
 from h1b_explorer.visualization.figures import base_figure, empty_figure
-from h1b_explorer.visualization.palette import SERIES
+from h1b_explorer.visualization.palette import SERIES, contrast_text, rgb
 
 BANDS = (
     ("largest", "Largest", "#13493f"),
@@ -60,15 +60,17 @@ def scatter_figure(catalog, selected, minimum=100):
         if not rows:
             return
         slots = [selected.index(r["city_id"]) for r in rows] if chosen else []
+        fills = [SERIES[i] for i in slots]
+        labels = [contrast_text(c / 255 for c in rgb(fill)) for fill in fills]
         fig.add_scatter(
             x=[r["cases"] for r in rows], y=[r["median_wage"] for r in rows],
             customdata=[[r["city_id"], r["city_label"], r["employers"],
                          " · below minimum" if r["cases"] < minimum else ""] for r in rows],
             text=[chr(65 + i) for i in slots] if chosen else None,
-            textfont=dict(color="white", size=11, family="Arial Black, sans-serif"),
+            textfont=dict(color=labels, size=12, weight=700, family="Arial, sans-serif") if chosen else None,
             mode="markers+text" if chosen else "markers",
-            marker=dict(size=20 if chosen else 8, opacity=1 if chosen else .66,
-                        color=[SERIES[i] for i in slots] if chosen else "#357b70",
+            marker=dict(size=20 if chosen else 8, opacity=1 if chosen else .8,
+                        color=fills if chosen else "#357b70",
                         line=dict(color="white", width=1.3 if chosen else .6)),
             hovertemplate=("<b>%{customdata[1]}</b>%{customdata[3]}<br>"
                            "%{x:,} cases · %{customdata[2]:,} legal entities<br>"

@@ -9,15 +9,13 @@ from h1b_explorer.visualization.palette import (
     LEVEL_SCALE,
     SERIES,
     UNKNOWN_SCALE,
+    contrast_text,
     rgb,
 )
 
 
 def cell_text_color(percent, scale=LEVEL_SCALE):
-    rgb = sample_colorscale(scale, [percent / 100], colortype="tuple")[0]
-    linear = [channel / 12.92 if channel <= .04045 else ((channel + .055) / 1.055) ** 2.4 for channel in rgb]
-    luminance = sum(channel * weight for channel, weight in zip(linear, (.2126, .7152, .0722), strict=True))
-    return "#ffffff" if luminance < .179 else "#000000"
+    return contrast_text(sample_colorscale(scale, [percent / 100], colortype="tuple")[0])
 
 
 def base_figure(height: int = 270) -> go.Figure:
