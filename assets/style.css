@@ -234,7 +234,6 @@ footer {display: flex; justify-content: space-between; gap: 15px; border-top: 1p
 .map-heading .coverage-note {background: none; border: 0; padding: 0; display: block; text-align: right;}
 .coverage-note strong {color: var(--blue); margin-right: 8px;}
 .map-panel .map-detail-note {padding-block: 11px;}
-.map-settings>summary {padding-block: 11px;}
 .map-overlay-controls {padding: 9px 14px; gap: 6px 12px; font-size: 12px; background: #f4f9f6; border-top: 0;}
 .map-overlay-controls button {min-height: 32px; padding: 6px 9px;}
 .map-surface-zoom button {width: 32px; padding: 0; font-size: 20px;}
